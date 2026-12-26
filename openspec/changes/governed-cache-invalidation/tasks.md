@@ -31,7 +31,7 @@ next one and list it in the final report. Section 1 is in this state.
   `plan_invalidation` only. The SDK was only prototyped in Node, so first confirm
   that the in-memory client and server work in a real browser. Check: contract test
   asserts no execution tool is exposed and planning mutates nothing.
-- [ ] Deterministic policy: protected tags, blast-radius cap, tag cardinality,
+- [x] Deterministic policy: protected tags, blast-radius cap, tag cardinality,
   layer order, named rejection reasons. Check: policy unit tests per rule.
 
 ## 4. Gate, executor, trace
