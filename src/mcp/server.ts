@@ -5,9 +5,6 @@ import { blastRadius } from "../domain/blast-radius.ts";
 import { LAYER_ORDER } from "../domain/layers.ts";
 import type { World } from "../domain/world.ts";
 
-// Zod probes for `eval` to compile schemas, which a strict Content-Security-Policy reports.
-z.config({ jitless: true });
-
 export type ToolCallListener = (tool: string, args: Readonly<Record<string, unknown>>) => void;
 
 const tag = z.string().min(1);
