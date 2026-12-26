@@ -27,7 +27,7 @@ next one and list it in the final report. Section 1 is in this state.
 
 ## 3. MCP server and policy
 
-- [ ] MCP server with `inspect_tag`, `estimate_blast_radius`,
+- [x] MCP server with `inspect_tag`, `estimate_blast_radius`,
   `plan_invalidation` only. The SDK was only prototyped in Node, so first confirm
   that the in-memory client and server work in a real browser. Check: contract test
   asserts no execution tool is exposed and planning mutates nothing.
