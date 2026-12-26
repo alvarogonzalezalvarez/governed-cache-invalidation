@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-26
 decision-makers: Álvaro González Álvarez
 ---
@@ -20,7 +20,7 @@ This ADR blocks any live model. It does not block v1.
 
 ## Decision Outcome
 
-Proposed option: "A proxy on a Cloudflare Worker", because it is the only one that keeps the key secret, enforces the limits before spending and works for every visitor.
+Chosen option: "A proxy on a Cloudflare Worker", because it is the only one that keeps the key secret, enforces the limits before spending and works for every visitor.
 
 - **Provider independence:** the planner stays behind the interface that the fake implements in v1. The proxy exposes the demo's own request format, and one adapter per provider translates it. The browser never loads a vendor SDK.
 - **Same authority:** a live model gets the same MCP client as the fake, and its plans go through the same policy and human approval.
@@ -37,11 +37,15 @@ CI and the evals that gate a merge keep using the fake.
 - **Visitor's own key:** no cost, but most visitors would not try the demo, and it asks them to paste a secret into a public page.
 - **Shared key in the browser:** the key is public, so no limit can be enforced.
 
-### Decisions left to the author
+### Values set by the author
 
-1. The daily cap, in euros.
-2. The per-request token ceiling.
-3. The first provider and model.
+- **First provider and model:** Anthropic, Claude Haiku 5.5 (`claude-haiku-5-5`).
+- **Per call:** at most 8,000 input tokens and 2,000 output tokens, thinking included.
+- **Per request:** at most 4 model calls.
+- **Daily cap:** 0.50 US dollars, the currency of the provider's bill.
+- **Provider account:** a monthly spend limit of 10 US dollars.
+
+At the list price on 2026-12-26 (0.10 and 0.50 US dollars per million input and output tokens), a request at every ceiling costs about 0.007 US dollars. The token ceilings are estimates: v2 measures real use and checks the model against the evals.
 
 ### Consequences
 
