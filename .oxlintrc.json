@@ -1,0 +1,70 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/switch-exhaustiveness-check": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/domain/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/agent/**", "**/mcp/**", "**/ui/**", "@modelcontextprotocol/*"],
+                "message": "src/domain is plain TypeScript: it must not depend on the agent, MCP or the UI."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/agent/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/domain/**", "**/mcp/**", "**/ui/**", "@modelcontextprotocol/server"],
+                "message": "The agent reaches the demo only through the MCP client it is given."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/mcp/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/executor*", "**/agent/**", "**/ui/**"],
+                "message": "The MCP server exposes read and plan tools only: it must not reach the executor."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "ignorePatterns": ["dist"]
+}
