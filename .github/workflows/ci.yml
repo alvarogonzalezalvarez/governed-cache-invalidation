@@ -26,4 +26,6 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           require-lockfile: true
+      # The browser that the pinned Playwright version expects, for the browser tests.
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm verify

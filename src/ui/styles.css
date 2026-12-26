@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.requests {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+button,
+select {
+  font: inherit;
+  padding: 0.35rem 0.75rem;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+.actions {
+  display: flex;
+  gap: 0.75rem;
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th,
+td {
+  border: 1px solid GrayText;
+  padding: 0.3rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+}
+.status,
+.verdict {
+  font-weight: 600;
+}
+.verdict {
+  border-left: 0.4rem solid;
+  padding-left: 0.6rem;
+}
+.ok {
+  border-color: light-dark(#1a7f37, #3fb950);
+}
+.bad {
+  border-color: light-dark(#cf222e, #f85149);
+}
+.trace {
+  overflow-wrap: anywhere;
+}

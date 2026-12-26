@@ -5,6 +5,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "build": "vite build",
+    "preview": "vite preview",
     "format": "oxfmt",
     "check": "pnpm check:format && pnpm check:lint && pnpm check:types",
     "check:format": "oxfmt --check",
@@ -12,7 +14,8 @@
     "check:types": "tsc --noEmit",
     "check:specs": "OPENSPEC_TELEMETRY=0 openspec validate --all --strict",
     "test": "vitest run",
-    "verify": "pnpm check && pnpm test && pnpm check:specs",
+    "test:browser": "playwright test",
+    "verify": "pnpm check && pnpm test && pnpm test:browser && pnpm check:specs",
     "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
