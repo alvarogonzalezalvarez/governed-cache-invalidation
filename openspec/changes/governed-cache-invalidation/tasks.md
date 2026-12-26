@@ -2,6 +2,11 @@
 
 Each task names the check that proves it is done.
 
+Some tasks wait for the author: the ones checked in CI, which needs a push, the
+acceptance of ADR 0002, the deployment and the portfolio entry. They do not block the
+others. Do the part that needs no author, leave the task unticked, continue with the
+next one and list it in the final report. Section 1 is in this state.
+
 ## 1. Repository and workflow
 
 - [ ] Create the independent repository with OpenSpec, AGENTS.md and the human
@@ -14,7 +19,8 @@ Each task names the check that proves it is done.
 ## 2. Simulated layers and catalogue
 
 - [ ] Synthetic eCommerce catalogue with deterministic seed, tags of different
-  granularity and reset. Check: seed/reset unit tests.
+  granularity and reset. With these first tests, add `pnpm test` to `pnpm verify`.
+  Check: seed/reset unit tests.
 - [ ] Three in-memory layers with distinct purge semantics (tag purge, ban/xkey,
   tag-to-keys index). Check: layer semantics unit tests, including under-purge
   visibility.
@@ -22,15 +28,17 @@ Each task names the check that proves it is done.
 ## 3. MCP server and policy
 
 - [ ] MCP server with `inspect_tag`, `estimate_blast_radius`,
-  `plan_invalidation` only. Check: contract test asserts no execution tool is
-  exposed and planning mutates nothing.
+  `plan_invalidation` only. The SDK was only prototyped in Node, so first confirm
+  that the in-memory client and server work in a real browser. Check: contract test
+  asserts no execution tool is exposed and planning mutates nothing.
 - [ ] Deterministic policy: protected tags, blast-radius cap, tag cardinality,
   layer order, named rejection reasons. Check: policy unit tests per rule.
 
 ## 4. Gate, executor, trace
 
 - [ ] Approval UI showing plan, affected objects per layer and policy verdict.
-  Check: browser test for approve and reject paths.
+  Add the build and the browser tests to CI. Check: browser test for approve and
+  reject paths.
 - [ ] Idempotent executor (Redis → Varnish → Akamai) with simulated partial
   failure and safe retry. Check: partial-failure eval scenario.
 - [ ] Trace recording and rendering for executed and rejected runs. Check: trace
