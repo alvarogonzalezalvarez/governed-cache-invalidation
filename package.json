@@ -1,0 +1,47 @@
+{
+  "name": "governed-cache-invalidation",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "preview": "vite preview",
+    "format": "oxfmt",
+    "check": "pnpm check:format && pnpm check:lint && pnpm check:types",
+    "check:format": "oxfmt --check",
+    "check:lint": "oxlint --type-aware --deny-warnings",
+    "check:types": "tsc --noEmit",
+    "check:specs": "OPENSPEC_TELEMETRY=0 openspec validate --all --strict",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "test:http": "playwright test http/",
+    "verify": "pnpm check && pnpm test && pnpm test:browser && pnpm check:specs",
+    "prepare": "git config core.hooksPath .githooks"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.4.2",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.15.1",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.30.1"
+}

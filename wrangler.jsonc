@@ -1,0 +1,13 @@
+// Static files only, on Cloudflare Workers (ADR 0001). No route or custom domain is declared here:
+// attaching one creates DNS records, which only the author does, by hand (gate G4).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "governed-cache-invalidation",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+  },
+}

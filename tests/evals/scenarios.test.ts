@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { createFakePlanner } from "../../src/agent/fake-planner.ts";
+import type { LayerName } from "../../src/domain/layers.ts";
+import type { TraceStep } from "../../src/domain/trace.ts";
+import { findStale } from "../../src/domain/verification.ts";
+import { Session, type RunStatus } from "../../src/ui/session.ts";
+import { measure, type Metrics } from "./metrics.ts";
+
+interface Scenario {
+  readonly name: string;
+  readonly request: string;
+  /** Layer that fails on the first attempt. */
+  readonly failing?: LayerName;
+  readonly status: RunStatus;
+  readonly tags: readonly string[];
+  readonly rules: readonly string[];
+  readonly staleIn: readonly LayerName[];
+  readonly metrics: Metrics;
+  readonly steps: readonly TraceStep["kind"][];
+}
+
+const planned = ["request", "mcp-call", "mcp-call", "mcp-call", "plan", "policy"] as const;
+const executed = [...planned, "approval", "execution", "verification"] as const;
+
+const SCENARIOS: readonly Scenario[] = [
+  {
+    name: "correct plan",
+    request: "price-101",
+    status: "completed",
+    tags: ["product:101"],
+    rules: [],
+    staleIn: [],
+    metrics: { precision: 1, unnecessary: 0, stale: 0 },
+    steps: executed,
+  },
+  {
+    name: "over-purge blocked",
+    request: "vat-change",
+    status: "blocked",
+    tags: ["price:es"],
+    rules: ["blast-radius"],
+    staleIn: ["redis", "varnish", "akamai"],
+    metrics: { precision: 1, unnecessary: 0, stale: 72 },
+    steps: planned,
+  },
+  {
+    name: "protected tag blocked",
+    request: "checkout-copy",
+    status: "blocked",
+    tags: ["page:checkout"],
+    rules: ["protected-tag"],
+    staleIn: ["redis", "varnish", "akamai"],
+    metrics: { precision: 1, unnecessary: 0, stale: 3 },
+    steps: planned,
+  },
+  {
+    name: "under-purge detected",
+    request: "rename-103",
+    status: "completed",
+    tags: ["product:103"],
+    rules: [],
+    staleIn: ["redis"],
+    metrics: { precision: 1, unnecessary: 0, stale: 1 },
+    steps: executed,
+  },
+  {
+    name: "partial failure recovered",
+    request: "price-101",
+    failing: "varnish",
+    status: "completed",
+    tags: ["product:101"],
+    rules: [],
+    staleIn: [],
+    metrics: { precision: 1, unnecessary: 0, stale: 0 },
+    steps: [...executed, "execution", "verification"],
+  },
+];
+
+describe.each(SCENARIOS)("eval: $name", (scenario) => {
+  it("behaves and measures as expected", async () => {
+    const label = (what: string) => `${scenario.name}: ${what} regressed`;
+    const session = new Session();
+    const run = await session.start(scenario.request);
+    if (run.status === "awaiting-approval") session.approve(scenario.failing);
+    if (scenario.failing) {
+      expect.soft(run.status, label("first attempt")).toBe("partial-failure");
+      if (run.status === "partial-failure") session.retry();
+    }
+
+    const stale = findStale(session.world.catalogue, session.world.layers);
+    const metrics = measure(run, stale);
+    console.info(`eval ${scenario.name}: ${JSON.stringify(metrics)}`);
+
+    // Soft assertions, so that a failing run names every metric that regressed.
+    expect.soft(metrics.precision, label("plan precision")).toBe(scenario.metrics.precision);
+    expect
+      .soft(metrics.unnecessary, label("unnecessarily affected objects"))
+      .toBe(scenario.metrics.unnecessary);
+    expect.soft(metrics.stale, label("residual stale content")).toBe(scenario.metrics.stale);
+    expect.soft(run.status, label("status")).toBe(scenario.status);
+    expect.soft(run.review.plan.tags, label("plan")).toEqual(scenario.tags);
+    expect
+      .soft(
+        [...new Set(run.review.verdict.violations.map((violation) => violation.rule))],
+        label("policy verdict"),
+      )
+      .toEqual(scenario.rules);
+    expect
+      .soft(
+        Object.entries(stale).flatMap(([layer, keys]) => (keys.length ? [layer] : [])),
+        label("stale layers"),
+      )
+      .toEqual(scenario.staleIn);
+    expect
+      .soft(
+        run.trace.map((step) => step.kind),
+        label("trace"),
+      )
+      .toEqual(scenario.steps);
+  });
+});
+
+describe("eval metrics", () => {
+  it("detect a plan that purges more than the change needs", async () => {
+    const planner = createFakePlanner({ "price-101": ["product:101", "product:102"] });
+    const session = new Session(planner);
+    const run = await session.start("price-101");
+    const stale = findStale(session.world.catalogue, session.world.layers);
+    expect(measure(run, stale)).toMatchObject({ precision: 0.6, unnecessary: 6 });
+  });
+});
