@@ -12,7 +12,21 @@ Requires pnpm 12, which installs the pinned Node.js version.
 
 ```sh
 pnpm install
+pnpm exec playwright install chromium # once, for the browser tests
 pnpm verify
+```
+
+`pnpm test` runs the unit, contract and eval tests, and `pnpm test:browser` the browser tests against a local Workers runtime.
+
+## Deployment
+
+The author deploys, and creates the DNS record by hand.
+
+```sh
+pnpm build
+pnpm wrangler deploy
+# Attach cache-lab.alvarogonzalezalvarez.com in the Cloudflare dashboard, then:
+CONTRACT_BASE_URL=https://cache-lab.alvarogonzalezalvarez.com pnpm test:http
 ```
 
 ## License

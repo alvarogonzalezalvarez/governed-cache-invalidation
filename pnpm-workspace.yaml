@@ -1,2 +1,6 @@
 # Exact versions in package.json; upgrades are always explicit.
 savePrefix: ""
+# Both ship their binaries as platform packages, so their install scripts are not needed.
+allowBuilds:
+  esbuild: false
+  workerd: false
