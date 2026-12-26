@@ -51,7 +51,7 @@ Redis into public, verifiable evidence.
   zero. A live, provider-independent LLM enters in v2, after an ADR covering
   provider-independent access and spending limits.
 
-## Assumptions needing author approval
+## Assumptions approved by the author (G1, 2026-12-26)
 
 1. Name and subdomain: `governed-cache-invalidation` /
    `cache-lab.alvarogonzalezalvarez.com`.

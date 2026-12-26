@@ -8,7 +8,8 @@ Each task names the check that proves it is done.
   gates from the portfolio workflow. Check: `openspec validate --all --strict`
   passes in CI.
 - [ ] ADR: provider-independent LLM access and spending limits (required before
-  any live model; v1 ships with the fake). Check: ADR accepted by the author.
+  any live model; v1 ships with the fake). It does not block the next sections.
+  Check: ADR accepted by the author.
 
 ## 2. Simulated layers and catalogue
 
