@@ -30,7 +30,7 @@ Demo of governed cache invalidation by tags: an agent plans over MCP, a determin
 2. Implement `tasks.md` in order, one section at a time. Run the check that each task names, and tick the task only when that check passes.
 3. Stop and ask if a requirement is ambiguous or would have to change. For a detail that the spec leaves open, choose the simplest option that is easy to undo and list it in the summary.
 4. While working, run only the affected checks. Run `pnpm verify` at the end. After two failed attempts with the same cause, stop and report.
-5. A reviewer with a clean context checks every scenario of the spec, without editing. Fix the confirmed findings, then archive the change.
+5. A reviewer with a clean context checks every scenario of the spec, without editing. Fix the confirmed findings. Archive the change only when every task is ticked.
 
 Do what was asked; list other improvements instead of making them. Structural decisions need an ADR in `docs/adr/`; replace an accepted ADR with a new one instead of rewriting its decision.
 
