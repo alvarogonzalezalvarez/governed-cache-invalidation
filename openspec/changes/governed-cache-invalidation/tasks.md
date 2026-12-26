@@ -18,10 +18,10 @@ next one and list it in the final report. Section 1 is in this state.
 
 ## 2. Simulated layers and catalogue
 
-- [ ] Synthetic eCommerce catalogue with deterministic seed, tags of different
+- [x] Synthetic eCommerce catalogue with deterministic seed, tags of different
   granularity and reset. With these first tests, add `pnpm test` to `pnpm verify`.
   Check: seed/reset unit tests.
-- [ ] Three in-memory layers with distinct purge semantics (tag purge, ban/xkey,
+- [x] Three in-memory layers with distinct purge semantics (tag purge, ban/xkey,
   tag-to-keys index). Check: layer semantics unit tests, including under-purge
   visibility.
 
