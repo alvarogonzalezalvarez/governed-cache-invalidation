@@ -50,7 +50,7 @@ next one and list it in the final report. Section 1 is in this state.
   protected tag blocked, under-purge detected, partial failure recovered, with
   precision / unnecessary objects / residual stale metrics. Check: suite runs in
   CI at zero LLM cost and fails on regression.
-- [ ] Deploy on its own subdomain; author creates DNS by hand (gate G4). Check:
+- [x] Deploy on its own subdomain; author creates DNS by hand (gate G4). Check:
   HTTP contract against the published address.
 - [ ] Portfolio case-study entry linking to the demo (separate change in
   `ai-portfolio-platform`). Check: author approves the case-study text (gate G5).
