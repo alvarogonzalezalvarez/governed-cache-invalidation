@@ -12,16 +12,23 @@
     "check:types": "tsc --noEmit",
     "check:specs": "OPENSPEC_TELEMETRY=0 openspec validate --all --strict",
     "test": "vitest run",
-    "verify": "pnpm check && pnpm check:specs",
+    "verify": "pnpm check && pnpm test && pnpm check:specs",
     "prepare": "git config core.hooksPath .githooks"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@fission-ai/openspec": "2.4.2",
+    "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "oxfmt": "0.84.0",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
     "typescript": "7.1.2",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   },
   "devEngines": {
