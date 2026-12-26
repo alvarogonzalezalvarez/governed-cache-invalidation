@@ -36,12 +36,12 @@ next one and list it in the final report. Section 1 is in this state.
 
 ## 4. Gate, executor, trace
 
-- [ ] Approval UI showing plan, affected objects per layer and policy verdict.
+- [x] Approval UI showing plan, affected objects per layer and policy verdict.
   Add the build and the browser tests to CI. Check: browser test for approve and
   reject paths.
-- [ ] Idempotent executor (Redis → Varnish → Akamai) with simulated partial
+- [x] Idempotent executor (Redis → Varnish → Akamai) with simulated partial
   failure and safe retry. Check: partial-failure eval scenario.
-- [ ] Trace recording and rendering for executed and rejected runs. Check: trace
+- [x] Trace recording and rendering for executed and rejected runs. Check: trace
   completeness asserted in evals.
 
 ## 5. Evals and deployment
