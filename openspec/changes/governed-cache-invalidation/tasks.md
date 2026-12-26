@@ -9,7 +9,7 @@ next one and list it in the final report. Section 1 is in this state.
 
 ## 1. Repository and workflow
 
-- [ ] Create the independent repository with OpenSpec, AGENTS.md and the human
+- [x] Create the independent repository with OpenSpec, AGENTS.md and the human
   gates from the portfolio workflow. Check: `openspec validate --all --strict`
   passes in CI.
 - [ ] ADR: provider-independent LLM access and spending limits (required before
@@ -46,7 +46,7 @@ next one and list it in the final report. Section 1 is in this state.
 
 ## 5. Evals and deployment
 
-- [ ] Eval suite with deterministic fake model: correct plan, over-purge blocked,
+- [x] Eval suite with deterministic fake model: correct plan, over-purge blocked,
   protected tag blocked, under-purge detected, partial failure recovered, with
   precision / unnecessary objects / residual stale metrics. Check: suite runs in
   CI at zero LLM cost and fails on regression.
