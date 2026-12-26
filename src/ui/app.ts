@@ -17,6 +17,7 @@ export function mount(root: Element): void {
   const session = new Session();
   let failing: LayerName | "" = "";
   let busy = false;
+  let error = "";
 
   const act = (action: () => void) => (): void => {
     action();
@@ -29,11 +30,17 @@ export function mount(root: Element): void {
     const fault = (): LayerName | undefined => failing || undefined;
     const send = (id: string) => (): void => {
       busy = true;
+      error = "";
       render();
-      void session.start(id).finally(() => {
-        busy = false;
-        render();
-      });
+      void session
+        .start(id)
+        .catch((reason: unknown) => {
+          error = `No plan was made: ${String(reason)}`;
+        })
+        .finally(() => {
+          busy = false;
+          render();
+        });
     };
 
     const select = h(
@@ -82,7 +89,7 @@ export function mount(root: Element): void {
         h("h2", { id: "layers" }, "Cache layers"),
         layersView(session.world),
       ),
-      h("p", { role: "status", class: "status" }, run ? STATUS[run.status] : ""),
+      h("p", { role: "status", class: "status" }, error || (run ? STATUS[run.status] : "")),
       ...(run
         ? [
             h(

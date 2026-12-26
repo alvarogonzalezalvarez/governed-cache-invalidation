@@ -13,7 +13,6 @@ const SCRIPTS: Readonly<Record<string, readonly string[]>> = {
 
 export function createFakePlanner(
   scripts: Readonly<Record<string, readonly string[]>> = SCRIPTS,
-  layerOrder: readonly string[] = ORIGIN_FIRST,
 ): Planner {
   return {
     async plan(request, client): Promise<ProposedPlan> {
@@ -26,7 +25,7 @@ export function createFakePlanner(
       await client.callTool({ name: "estimate_blast_radius", arguments: { tags } });
       const result = await client.callTool({
         name: "plan_invalidation",
-        arguments: { tags, layerOrder },
+        arguments: { tags, layerOrder: ORIGIN_FIRST },
       });
       if (result.isError) throw new Error("plan_invalidation failed");
       return parsePlan(result.structuredContent);

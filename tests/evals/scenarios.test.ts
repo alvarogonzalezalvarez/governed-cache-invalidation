@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createFakePlanner } from "../../src/agent/fake-planner.ts";
 import type { LayerName } from "../../src/domain/layers.ts";
 import type { TraceStep } from "../../src/domain/trace.ts";
 import { findStale } from "../../src/domain/verification.ts";
@@ -77,38 +78,54 @@ const SCENARIOS: readonly Scenario[] = [
 
 describe.each(SCENARIOS)("eval: $name", (scenario) => {
   it("behaves and measures as expected", async () => {
+    const label = (what: string) => `${scenario.name}: ${what} regressed`;
     const session = new Session();
     const run = await session.start(scenario.request);
     if (run.status === "awaiting-approval") session.approve(scenario.failing);
     if (scenario.failing) {
-      expect(run.status, `${scenario.name}: first attempt`).toBe("partial-failure");
-      session.retry();
+      expect.soft(run.status, label("first attempt")).toBe("partial-failure");
+      if (run.status === "partial-failure") session.retry();
     }
 
-    const label = (what: string) => `${scenario.name}: ${what} regressed`;
-    expect(run.status, label("status")).toBe(scenario.status);
-    expect(run.review.plan.tags, label("plan")).toEqual(scenario.tags);
-    expect(
-      [...new Set(run.review.verdict.violations.map((violation) => violation.rule))],
-      label("policy verdict"),
-    ).toEqual(scenario.rules);
     const stale = findStale(session.world.catalogue, session.world.layers);
-    expect(
-      Object.entries(stale).flatMap(([layer, keys]) => (keys.length ? [layer] : [])),
-      label("stale layers"),
-    ).toEqual(scenario.staleIn);
-
     const metrics = measure(run, stale);
-    expect(metrics.precision, label("plan precision")).toBe(scenario.metrics.precision);
-    expect(metrics.unnecessary, label("unnecessarily affected objects")).toBe(
-      scenario.metrics.unnecessary,
-    );
-    expect(metrics.stale, label("residual stale content")).toBe(scenario.metrics.stale);
     console.info(`eval ${scenario.name}: ${JSON.stringify(metrics)}`);
 
-    expect(
-      run.trace.map((step) => step.kind),
-      label("trace"),
-    ).toEqual(scenario.steps);
+    // Soft assertions, so that a failing run names every metric that regressed.
+    expect.soft(metrics.precision, label("plan precision")).toBe(scenario.metrics.precision);
+    expect
+      .soft(metrics.unnecessary, label("unnecessarily affected objects"))
+      .toBe(scenario.metrics.unnecessary);
+    expect.soft(metrics.stale, label("residual stale content")).toBe(scenario.metrics.stale);
+    expect.soft(run.status, label("status")).toBe(scenario.status);
+    expect.soft(run.review.plan.tags, label("plan")).toEqual(scenario.tags);
+    expect
+      .soft(
+        [...new Set(run.review.verdict.violations.map((violation) => violation.rule))],
+        label("policy verdict"),
+      )
+      .toEqual(scenario.rules);
+    expect
+      .soft(
+        Object.entries(stale).flatMap(([layer, keys]) => (keys.length ? [layer] : [])),
+        label("stale layers"),
+      )
+      .toEqual(scenario.staleIn);
+    expect
+      .soft(
+        run.trace.map((step) => step.kind),
+        label("trace"),
+      )
+      .toEqual(scenario.steps);
+  });
+});
+
+describe("eval metrics", () => {
+  it("detect a plan that purges more than the change needs", async () => {
+    const planner = createFakePlanner({ "price-101": ["product:101", "product:102"] });
+    const session = new Session(planner);
+    const run = await session.start("price-101");
+    const stale = findStale(session.world.catalogue, session.world.layers);
+    expect(measure(run, stale)).toMatchObject({ precision: 0.6, unnecessary: 6 });
   });
 });

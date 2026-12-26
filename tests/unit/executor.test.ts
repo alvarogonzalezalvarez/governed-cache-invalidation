@@ -73,6 +73,29 @@ describe("executor", () => {
     expect(fingerprint(layers)).toBe(changed);
   });
 
+  it("refuses an approval if a copy has gained a tag of the plan", () => {
+    const { layers } = createWorld();
+    const shown = review(layers, plan);
+    layers.akamai.store("checkout", 1, ["product:101"]);
+    const changed = fingerprint(layers);
+    expect(() => new Executor(layers).approve(shown)).toThrow("a new plan is required");
+    expect(fingerprint(layers)).toBe(changed);
+  });
+
+  it("removes only objects that the plan showed, also across a retry", () => {
+    const { layers } = createWorld();
+    const executor = new Executor(layers);
+    const shown = review(layers, plan);
+    const approval = executor.approve(shown);
+    const attempts = [executor.execute(approval, "varnish"), executor.execute(approval)];
+    for (const { layer, keys } of shown.impact) {
+      const removed = attempts.flatMap((attempt) =>
+        attempt.layers.filter((result) => result.layer === layer).flatMap((r) => r.removed),
+      );
+      expect(removed).toEqual(keys);
+    }
+  });
+
   it("refuses an approval that it did not issue", () => {
     const { layers } = createWorld();
     expect(() => new Executor(layers).execute({ tags: ["product:101"] })).toThrow("No approval");

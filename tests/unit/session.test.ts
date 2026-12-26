@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { fingerprint } from "../../src/domain/layers.ts";
 import { Session } from "../../src/ui/session.ts";
 
+describe("planner failure", () => {
+  it("leaves content and layers as they were", async () => {
+    const session = new Session({ plan: () => Promise.reject(new Error("no answer")) });
+    const layers = fingerprint(session.world.layers);
+    await expect(session.start("price-101")).rejects.toThrow("no answer");
+    expect(session.world.catalogue.get("product:101")?.version).toBe(1);
+    expect(fingerprint(session.world.layers)).toBe(layers);
+    expect(session.run).toBeUndefined();
+  });
+});
+
 describe("approval gate", () => {
   it("changes no layer until the human approves", async () => {
     const session = new Session();

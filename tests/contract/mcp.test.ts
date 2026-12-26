@@ -7,7 +7,7 @@ import { connectClient, createServer } from "../../src/mcp/server.ts";
 async function setup() {
   const world = createWorld();
   const calls: string[] = [];
-  const client = await connectClient(createServer(world, (tool) => calls.push(tool)));
+  const client = await connectClient(createServer(world.layers), (tool) => calls.push(tool));
   return { world, client, calls };
 }
 
@@ -25,6 +25,18 @@ describe("tool surface", () => {
       "plan_invalidation",
     ]);
     expect(tools.every((tool) => tool.annotations?.readOnlyHint)).toBe(true);
+  });
+});
+
+describe("call record", () => {
+  it("includes the calls that the server refuses", async () => {
+    const { client, calls } = await setup();
+    const attempts = [
+      { name: "purge_tag", arguments: { tag: "product:101" } },
+      { name: "plan_invalidation", arguments: { tags: [], layerOrder: [] } },
+    ];
+    for (const attempt of attempts) await client.callTool(attempt).catch(() => {});
+    expect(calls).toEqual(["purge_tag", "plan_invalidation"]);
   });
 });
 

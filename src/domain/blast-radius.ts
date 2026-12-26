@@ -1,4 +1,4 @@
-import { LAYER_ORDER, type LayerName, type Layers } from "./layers.ts";
+import { LAYER_ORDER, type LayerName, type ReadonlyLayers } from "./layers.ts";
 
 export interface LayerImpact {
   readonly layer: LayerName;
@@ -10,7 +10,7 @@ export interface LayerImpact {
   readonly share: number;
 }
 
-export function blastRadius(layers: Layers, tags: readonly string[]): LayerImpact[] {
+export function blastRadius(layers: ReadonlyLayers, tags: readonly string[]): LayerImpact[] {
   return LAYER_ORDER.map((layer) => {
     const keys = [...new Set(tags.flatMap((tag) => layers[layer].keysForTag(tag)))].toSorted();
     const total = layers[layer].copies().length;

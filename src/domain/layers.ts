@@ -7,6 +7,8 @@ export type LayerName = (typeof LAYER_ORDER)[number];
 export interface CachedCopy {
   readonly key: string;
   readonly version: number;
+  /** The tags under which the layer would purge this copy, sorted. */
+  readonly tags: readonly string[];
 }
 
 export interface Layer {
@@ -35,6 +37,13 @@ export class RedisLayer implements Layer {
     }
   }
 
+  #tagsOf(key: string): string[] {
+    return [...this.#index]
+      .filter(([, keys]) => keys.has(key))
+      .map(([tag]) => tag)
+      .toSorted();
+  }
+
   keysForTag(tag: string): string[] {
     // Other tag sets keep the names of deleted keys, as they would in Redis.
     return [...(this.#index.get(tag) ?? [])].filter((key) => this.#values.has(key)).toSorted();
@@ -46,7 +55,9 @@ export class RedisLayer implements Layer {
   }
 
   copies(): CachedCopy[] {
-    return [...this.#values].map(([key, version]) => ({ key, version })).toSorted(byKey);
+    return [...this.#values]
+      .map(([key, version]) => ({ key, version, tags: this.#tagsOf(key) }))
+      .toSorted(byKey);
   }
 }
 
@@ -86,7 +97,7 @@ export class VarnishLayer implements Layer {
   copies(): CachedCopy[] {
     return [...this.#objects]
       .filter(([, object]) => !this.#banned(object))
-      .map(([key, { version }]) => ({ key, version }))
+      .map(([key, { version, xkey }]) => ({ key, version, tags: xkey.toSorted() }))
       .toSorted(byKey);
   }
 }
@@ -112,11 +123,18 @@ export class AkamaiLayer implements Layer {
   }
 
   copies(): CachedCopy[] {
-    return [...this.#edge].map(([key, { version }]) => ({ key, version })).toSorted(byKey);
+    return [...this.#edge]
+      .map(([key, { version, cacheTags }]) => ({ key, version, tags: [...cacheTags].toSorted() }))
+      .toSorted(byKey);
   }
 }
 
 export type Layers = Readonly<Record<LayerName, Layer>>;
+
+/** The layers without `store` and `purge`, for code that must only read them. */
+export type ReadonlyLayers = Readonly<
+  Record<LayerName, Pick<Layer, "name" | "keysForTag" | "copies">>
+>;
 
 export interface TagDrift {
   readonly layer: LayerName;
@@ -154,6 +172,6 @@ export function createLayers(catalogue: Catalogue): Layers {
 }
 
 /** Identifies what the layers hold, so that an approval can tell whether they have changed. */
-export function fingerprint(layers: Layers): string {
+export function fingerprint(layers: ReadonlyLayers): string {
   return JSON.stringify(LAYER_ORDER.map((name) => layers[name].copies()));
 }

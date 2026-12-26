@@ -57,16 +57,15 @@ export class Session {
     if (!request) throw new Error(`Unknown request: ${requestId}`);
     const world = this.#world;
     const changed = request.changes(world.catalogue);
-    changeContent(world.catalogue, changed);
 
     const { id, text } = request;
     const trace: TraceStep[] = [{ kind: "request", id, text, changed }];
-    const server = createServer(world, (tool, args) => {
+    const client = await connectClient(createServer(world.layers), (tool, args) => {
       trace.push({ kind: "mcp-call", tool, args });
     });
-    const client = await connectClient(server);
-    const plan = await this.#planner.plan({ id, text }, client);
-    await client.close();
+    const plan = await this.#planner.plan({ id, text }, client).finally(() => client.close());
+    // Changed only once there is a plan, so that a planner failure leaves the shop as it was.
+    changeContent(world.catalogue, changed);
 
     const shown = review(world.layers, plan);
     trace.push(
