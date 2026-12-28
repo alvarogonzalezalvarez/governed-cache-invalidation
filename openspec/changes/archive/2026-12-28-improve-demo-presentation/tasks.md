@@ -46,7 +46,6 @@ Each task names the check that proves it is done.
 
 ## Workflow follow-up
 
-- Review with a clean context, with the prompt in `handoff.md`.
+- Reviewed with a clean context, and archived in the same branch as the implementation.
 - The author merges (G2) and deploys (G3), then runs `pnpm test:http` against the published
   address.
-- Archive the change.
