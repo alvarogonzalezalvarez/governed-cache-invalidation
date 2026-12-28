@@ -3,9 +3,9 @@
 Each task names the check that proves it is done.
 
 Some tasks wait for the author: the ones checked in CI, which needs a push, the
-acceptance of ADR 0002, the deployment and the portfolio entry. They do not block the
-others. Do the part that needs no author, leave the task unticked, continue with the
-next one and list it in the final report. Section 1 is in this state.
+acceptance of ADR 0002 and the deployment. They do not block the others. Do the part
+that needs no author, leave the task unticked, continue with the next one and list it
+in the final report. Section 1 is in this state.
 
 ## 1. Repository and workflow
 
@@ -52,5 +52,7 @@ next one and list it in the final report. Section 1 is in this state.
   CI at zero LLM cost and fails on regression.
 - [x] Deploy on its own subdomain; author creates DNS by hand (gate G4). Check:
   HTTP contract against the published address.
-- [ ] Portfolio case-study entry linking to the demo (separate change in
-  `ai-portfolio-platform`). Check: author approves the case-study text (gate G5).
+
+The portfolio case-study entry is not a task of this change. By decision of the author
+(2026-12-28), it waits until the demo is presentable, as a separate change in
+`ai-portfolio-platform` with its own gate G5.
