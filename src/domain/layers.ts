@@ -147,7 +147,8 @@ export const TAG_DRIFT: readonly TagDrift[] = [
   { layer: "redis", key: "listing:shoes", missingTag: "product:103" },
 ];
 
-function tagsIn(layer: LayerName, object: CatalogueObject): string[] {
+/** The tags under which this layer stores an object. */
+export function tagsIn(layer: LayerName, object: CatalogueObject): string[] {
   return object.tags.filter(
     (tag) =>
       !TAG_DRIFT.some(

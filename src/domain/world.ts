@@ -6,7 +6,7 @@ export interface World {
   readonly layers: Layers;
 }
 
-/** A fresh shop with warm caches. Reset is a new world from the same seed. */
+/** A fresh shop with warm caches. Each run starts from a new one. */
 export function createWorld(seed: number = DEFAULT_SEED): World {
   const catalogue = createCatalogue(seed);
   return { catalogue, layers: createLayers(catalogue) };

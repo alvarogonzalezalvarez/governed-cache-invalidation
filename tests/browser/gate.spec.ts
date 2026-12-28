@@ -27,7 +27,7 @@ test("approve: the plan is shown, then executed and verified", async ({ page }) 
 
   await approve(page).click();
   await expect(page.getByTestId("verification")).toContainText("no stale objects");
-  await expect(layers(page).getByRole("cell", { name: "52" })).toHaveCount(3);
+  await expect(layers(page).getByRole("cell", { name: "55" })).toHaveCount(3);
 });
 
 test("reject: nothing is purged and the trace says so", async ({ page }) => {
@@ -57,10 +57,13 @@ test("a partial failure is retried without a new approval", async ({ page }) => 
   await expect(page.getByTestId("verification")).toContainText("no stale objects");
 });
 
-test("under-purge is reported with its layer, and reset clears it", async ({ page }) => {
+test("under-purge is reported with its layer, and a new scenario starts clean", async ({
+  page,
+}) => {
   await send(page, /new name/);
   await approve(page).click();
   await expect(page.getByTestId("verification")).toContainText("Redis (origin): listing:shoes");
-  await page.getByRole("button", { name: "Reset shop and caches" }).click();
+  await send(page, /price of product 101/);
+  await approve(page).click();
   await expect(layers(page).getByRole("cell", { name: "none" })).toHaveCount(3);
 });

@@ -76,12 +76,6 @@ export function mount(root: Element): void {
         ),
         h("label", { for: "failing" }, "Simulate a failure on the next execution: "),
         select,
-        " ",
-        button(
-          "Reset shop and caches",
-          act(() => session.reset()),
-          busy,
-        ),
       ),
       h(
         "section",

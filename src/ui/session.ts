@@ -3,6 +3,7 @@ import type { Planner } from "../agent/planner.ts";
 import { changeContent } from "../domain/catalogue.ts";
 import { Executor, type Approval } from "../domain/executor.ts";
 import type { LayerName } from "../domain/layers.ts";
+import { refill } from "../domain/refill.ts";
 import { REQUESTS } from "../domain/requests.ts";
 import { review, type Review } from "../domain/review.ts";
 import type { TraceStep } from "../domain/trace.ts";
@@ -45,17 +46,16 @@ export class Session {
     return this.#run;
   }
 
-  reset(): void {
-    this.#world = createWorld();
-    this.#executor = new Executor(this.#world.layers);
-    this.#run = undefined;
-    this.#approval = undefined;
-  }
-
+  /** Discards the previous run and starts another one on a clean shop with full caches. */
   async start(requestId: string): Promise<Run> {
     const request = REQUESTS.find((candidate) => candidate.id === requestId);
     if (!request) throw new Error(`Unknown request: ${requestId}`);
-    const world = this.#world;
+    const world = createWorld();
+    this.#world = world;
+    this.#executor = new Executor(world.layers);
+    this.#run = undefined;
+    this.#approval = undefined;
+    this.#attempt = 0;
     const changed = request.changes(world.catalogue);
 
     const { id, text } = request;
@@ -72,8 +72,6 @@ export class Session {
       { kind: "plan", plan: shown.plan },
       { kind: "policy", verdict: shown.verdict, impact: shown.impact },
     );
-    this.#approval = undefined;
-    this.#attempt = 0;
     this.#run = {
       status: shown.verdict.accepted ? "awaiting-approval" : "blocked",
       review: shown,
@@ -116,10 +114,21 @@ export class Session {
     const result = this.#executor.execute(approval, failing);
     run.trace.push({ kind: "execution", attempt: this.#attempt, result });
     run.status = result.status;
-    if (result.status !== "outdated") {
-      const stale = findStale(this.#world.catalogue, this.#world.layers);
-      run.trace.push({ kind: "verification", stale });
+    if (result.status !== "outdated") this.#verify(run, "purge");
+    if (result.status === "completed") {
+      // Every attempt counts: a retry removes nothing from the layers purged before it.
+      const purged = run.trace.flatMap((step) =>
+        step.kind === "execution" ? step.result.layers.flatMap(({ removed }) => removed) : [],
+      );
+      const { catalogue, layers } = this.#world;
+      run.trace.push({ kind: "refill", stored: refill(catalogue, layers, purged) });
+      this.#verify(run, "refill");
     }
+  }
+
+  #verify(run: Run, after: "purge" | "refill"): void {
+    const stale = findStale(this.#world.catalogue, this.#world.layers);
+    run.trace.push({ kind: "verification", after, stale });
   }
 
   #expect(status: RunStatus): Run {

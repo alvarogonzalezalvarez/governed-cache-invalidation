@@ -115,8 +115,16 @@ function describeStep(step: TraceStep): [title: string, detail: string] {
       ];
     case "verification":
       return [
-        "Verification",
+        `Verification after the ${step.after}`,
         LAYER_ORDER.map((layer) => `${layer} stale: ${list(step.stale[layer])}`).join("; "),
+      ];
+    case "refill":
+      return [
+        "Refill",
+        LAYER_ORDER.map(
+          (layer) =>
+            `${layer} stored: ${list(step.stored[layer].map(({ key, from }) => `${key} from ${from}`))}`,
+        ).join("; "),
       ];
     default:
       return unknownStep(step);

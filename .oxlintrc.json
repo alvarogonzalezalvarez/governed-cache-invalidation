@@ -57,8 +57,8 @@
           {
             "patterns": [
               {
-                "group": ["**/executor*", "**/agent/**", "**/ui/**"],
-                "message": "The MCP server exposes read and plan tools only: it must not reach the executor."
+                "group": ["**/executor*", "**/refill*", "**/agent/**", "**/ui/**"],
+                "message": "The MCP server exposes read and plan tools only: it must not reach the executor or the refill."
               }
             ]
           }
