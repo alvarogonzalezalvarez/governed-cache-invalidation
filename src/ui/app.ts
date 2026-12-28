@@ -1,147 +1,184 @@
-import { LAYER_ORDER, type LayerName } from "../domain/layers.ts";
+import type { Catalogue } from "../domain/catalogue.ts";
+import { LAYER_ORDER } from "../domain/layers.ts";
+import { DEFAULT_POLICY } from "../domain/policy.ts";
 import { REQUESTS } from "../domain/requests.ts";
 import { button, h } from "./dom.ts";
-import { Session, type RunStatus } from "./session.ts";
-import { LAYER_NAMES, layersView, planView, traceView } from "./views.ts";
+import { Session } from "./session.ts";
+import { LAYER_NAMES, outcome, panelView, startView } from "./views.ts";
 
-const STATUS: Readonly<Record<RunStatus, string>> = {
-  "awaiting-approval": "Waiting for your decision. Nothing has been purged.",
-  blocked: "Blocked by the policy. Approval is not offered and nothing was purged.",
-  declined: "You rejected the plan. Nothing was purged.",
-  outdated: "The layers changed after the plan was made. Send the request again for a new plan.",
-  "partial-failure": "One layer failed. You can retry without approving again.",
-  completed: "Executed. Check the verification below.",
-};
+const STEPS = [
+  ["Agent", "plans"],
+  ["Policy", "checks"],
+  ["You", "approve"],
+  ["Executor", "purges"],
+  ["Verification", "proves"],
+] as const;
+
+/** The kinds of object in the shop, by the start of their key. */
+const KINDS = [
+  ["product:", "product pages"],
+  ["price:", "Spanish prices"],
+  ["listing:", "category listings"],
+  ["home", "home page"],
+  ["banner:", "sale banner"],
+  ["checkout", "checkout page"],
+] as const;
+
+function shopView(catalogue: Catalogue) {
+  const keys = [...catalogue.keys()];
+  return h(
+    "section",
+    { class: "shop", "aria-labelledby": "shop" },
+    h("h2", { id: "shop" }, `The ${keys.length} objects of the shop`),
+    h(
+      "ul",
+      { class: "kinds" },
+      KINDS.map(([prefix, name]) => {
+        const count = keys.filter((key) => key.startsWith(prefix)).length;
+        return h("li", {}, h("strong", {}, String(count)), ` ${name}`);
+      }),
+    ),
+    h("p", {}, "Three caches hold a copy of each one, so that the shop answers fast."),
+    h(
+      "dl",
+      {},
+      h("dt", {}, "Tag"),
+      h(
+        "dd",
+        {},
+        "A label that cached objects share. Purging a tag removes every object that carries it.",
+      ),
+      h("dt", {}, "Stale"),
+      h("dd", {}, "A cached copy that is older than the current content of the shop."),
+    ),
+  );
+}
 
 export function mount(root: Element): void {
   const session = new Session();
-  let failing: LayerName | "" = "";
   let busy = false;
-  let error = "";
+
+  const failing = h(
+    "select",
+    { id: "failing" },
+    h("option", { value: "" }, "No layer"),
+    LAYER_ORDER.map((layer) => h("option", { value: layer }, LAYER_NAMES[layer])),
+  );
+
+  const heading = h("h2", { tabindex: "-1" });
+  const content = h("div", { class: "content" });
+  const panel = h("section", { class: "panel", "aria-label": "Run" }, heading, content);
+  // Set here and not in the markup: the Content-Security-Policy blocks style attributes.
+  panel.style.setProperty("--limit", `${DEFAULT_POLICY.maxBlastRadius * 100}%`);
+
+  const show = (tone: string, title: string, ...children: Parameters<Element["append"]>): void => {
+    panel.dataset["tone"] = tone;
+    heading.textContent = title;
+    content.replaceChildren(...children);
+  };
+  /** Takes the visitor to the outcome, by keyboard and on a small screen too. */
+  const focusOutcome = (): void => {
+    heading.focus({ preventScroll: true });
+    const { top, bottom } = panel.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight) panel.scrollIntoView({ block: "start" });
+  };
+
+  /** The simulated failure applies to one execution only. */
+  const takeFailure = () => {
+    const layer = LAYER_ORDER.find((name) => name === failing.value);
+    failing.value = "";
+    return layer;
+  };
 
   const act = (action: () => void) => (): void => {
     action();
-    render();
+    showRun();
   };
 
-  const render = (): void => {
-    const run = session.run;
-    const pending = run?.status === "awaiting-approval" || run?.status === "partial-failure";
-    const fault = (): LayerName | undefined => failing || undefined;
-    const send = (id: string) => (): void => {
+  const showRun = (): void => {
+    const { run, world } = session;
+    if (!run) return;
+    const { tone, title } = outcome(run);
+    const actions = {
+      approve: act(() => session.approve(takeFailure())),
+      decline: act(() => session.decline()),
+      retry: act(() => session.retry(takeFailure())),
+    };
+    show(tone, title, ...panelView(run, world, actions));
+    focusOutcome();
+  };
+
+  const scenarios = REQUESTS.map((request) => {
+    const element = button(request.text, () => {
+      if (busy) return;
       busy = true;
-      error = "";
-      render();
+      for (const { element: other } of scenarios) {
+        other.setAttribute("aria-pressed", String(other === element));
+      }
       void session
-        .start(id)
-        .catch((reason: unknown) => {
-          error = `No plan was made: ${String(reason)}`;
+        .start(request.id)
+        .then(showRun, (reason: unknown) => {
+          show("bad", "No plan was made", h("p", { role: "alert" }, String(reason)));
+          focusOutcome();
         })
         .finally(() => {
           busy = false;
-          render();
         });
-    };
-
-    const select = h(
-      "select",
-      { id: "failing" },
-      h("option", { value: "" }, "No failure"),
-      LAYER_ORDER.map((layer) => h("option", { value: layer }, LAYER_NAMES[layer])),
-    );
-    select.value = failing;
-    select.addEventListener("change", () => {
-      failing = LAYER_ORDER.find((layer) => layer === select.value) ?? "";
     });
+    element.setAttribute("aria-pressed", "false");
+    return { element };
+  });
 
-    const stale = run?.trace.findLast((step) => step.kind === "verification");
+  const { catalogue, layers } = session.world;
+  show("idle", "Every cache is full and fresh", ...startView(layers));
 
-    root.replaceChildren(
-      h("h1", {}, "Governed cache invalidation"),
+  root.replaceChildren(
+    h(
+      "header",
+      {},
       h(
-        "p",
-        {},
-        "An agent proposes which tags to purge. A deterministic policy checks the plan, you approve it, and only then an executor purges three cache layers. The agent has no tool that can purge. The shop, the caches and the model are simulated, and everything runs in your browser.",
+        "div",
+        { class: "wide" },
+        h("h1", {}, "Governed cache invalidation"),
+        h(
+          "p",
+          { class: "thesis" },
+          "When a shop changes, old copies survive in its caches. An agent plans what to purge, a fixed policy checks the plan, and a human approves it. Only then are the caches purged. The agent has no tool that can purge.",
+        ),
+        h(
+          "ol",
+          { class: "steps", "aria-label": "How a run works" },
+          STEPS.map(([who, does]) => h("li", {}, h("strong", {}, who), ` ${does}`)),
+        ),
+        h(
+          "p",
+          { class: "simulated" },
+          "The shop, the caches and the model are simulated. Everything runs in your browser.",
+        ),
       ),
+    ),
+    h(
+      "div",
+      { class: "wide columns" },
       h(
         "section",
-        { "aria-labelledby": "requests" },
-        h("h2", { id: "requests" }, "1. Choose a change to the shop"),
+        { class: "choose", "aria-labelledby": "choose" },
+        h("h2", { id: "choose" }, "Choose a change to the shop"),
         h(
           "ul",
-          { class: "requests" },
-          REQUESTS.map((request) =>
-            h("li", {}, button(request.text, send(request.id), pending || busy)),
-          ),
+          { class: "scenarios" },
+          scenarios.map(({ element }) => h("li", {}, element)),
         ),
-        h("label", { for: "failing" }, "Simulate a failure on the next execution: "),
-        select,
+        h(
+          "p",
+          { class: "option" },
+          h("label", { for: "failing" }, "Make a layer fail once:"),
+          " ",
+          failing,
+        ),
       ),
-      h(
-        "section",
-        { "aria-labelledby": "layers" },
-        h("h2", { id: "layers" }, "Cache layers"),
-        layersView(session.world),
-      ),
-      h("p", { role: "status", class: "status" }, error || (run ? STATUS[run.status] : "")),
-      ...(run
-        ? [
-            h(
-              "section",
-              { "aria-labelledby": "plan" },
-              h("h2", { id: "plan" }, "2. Review the plan"),
-              planView(run.review),
-              run.status === "awaiting-approval" &&
-                h(
-                  "p",
-                  { class: "actions" },
-                  button(
-                    "Approve and execute",
-                    act(() => {
-                      session.approve(fault());
-                      failing = "";
-                    }),
-                  ),
-                  button(
-                    "Reject",
-                    act(() => session.decline()),
-                  ),
-                ),
-              run.status === "partial-failure" &&
-                h(
-                  "p",
-                  { class: "actions" },
-                  button(
-                    "Retry",
-                    act(() => {
-                      session.retry(fault());
-                      failing = "";
-                    }),
-                  ),
-                ),
-            ),
-            h(
-              "section",
-              { "aria-labelledby": "trace" },
-              h("h2", { id: "trace" }, "3. Trace"),
-              stale &&
-                h(
-                  "p",
-                  { "data-testid": "verification" },
-                  LAYER_ORDER.every((layer) => stale.stale[layer].length === 0)
-                    ? "Verification: no stale objects in any layer."
-                    : `Verification: stale objects in ${LAYER_ORDER.filter(
-                        (layer) => stale.stale[layer].length,
-                      )
-                        .map((layer) => `${LAYER_NAMES[layer]}: ${stale.stale[layer].join(", ")}`)
-                        .join("; ")}.`,
-                ),
-              traceView(run.trace),
-            ),
-          ]
-        : []),
-    );
-  };
-
-  render();
+      panel,
+      shopView(catalogue),
+    ),
+  );
 }

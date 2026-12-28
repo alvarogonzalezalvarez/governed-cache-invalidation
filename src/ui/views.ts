@@ -1,88 +1,332 @@
-import { LAYER_ORDER } from "../domain/layers.ts";
-import type { Review } from "../domain/review.ts";
+import { affectedObjects, type LayerImpact } from "../domain/blast-radius.ts";
+import type { Catalogue } from "../domain/catalogue.ts";
+import { LAYER_ORDER, type LayerName, type Layers } from "../domain/layers.ts";
+import { DEFAULT_POLICY, type Verdict } from "../domain/policy.ts";
 import type { TraceStep } from "../domain/trace.ts";
-import { findStale } from "../domain/verification.ts";
 import type { World } from "../domain/world.ts";
-import { h } from "./dom.ts";
+import { button, h } from "./dom.ts";
+import type { Run } from "./session.ts";
 
-export const LAYER_NAMES = {
-  redis: "Redis (origin)",
-  varnish: "Varnish (intermediate)",
-  akamai: "Akamai (CDN)",
+export const LAYER_NAMES = { redis: "Redis", varnish: "Varnish", akamai: "Akamai" } as const;
+const LAYER_ROLES = {
+  redis: "next to the shop",
+  varnish: "in between",
+  akamai: "CDN, next to visitors",
 } as const;
 
-const list = (keys: readonly string[]): string => (keys.length ? keys.join(", ") : "none");
-const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
+/** A longer list of objects starts collapsed. */
+const LONG_LIST = 6;
 
-const table = (headings: readonly string[], rows: readonly (readonly string[])[]) =>
-  h(
+const list = (keys: readonly string[]): string => (keys.length ? keys.join(", ") : "none");
+const percent = (share: number): string => `${Number((share * 100).toFixed(1))}%`;
+const names = (layers: readonly LayerName[]): string =>
+  new Intl.ListFormat("en-GB").format(layers.map((layer) => LAYER_NAMES[layer]));
+const objects = (count: number): string => (count === 1 ? "1 object" : `${count} objects`);
+const code = (text: string) => h("code", {}, text);
+
+const LIMIT = percent(DEFAULT_POLICY.maxBlastRadius);
+
+export interface Actions {
+  readonly approve: () => void;
+  readonly decline: () => void;
+  readonly retry: () => void;
+}
+
+const steps = <Kind extends TraceStep["kind"]>(run: Run, kind: Kind) =>
+  run.trace.filter((step): step is Extract<TraceStep, { kind: Kind }> => step.kind === kind);
+
+interface LayerResult {
+  readonly layer: LayerName;
+  readonly status: "purged" | "failed" | "not-attempted";
+  readonly purged: number;
+  readonly refilled: number;
+  readonly stale: readonly string[];
+}
+
+/** What the run did to each layer, read from its trace. */
+function results(run: Run): LayerResult[] {
+  const executions = steps(run, "execution").map((step) => step.result.layers);
+  const refill = steps(run, "refill").at(-1)?.stored;
+  const verified = steps(run, "verification").at(-1)?.stale;
+  if (!verified) return [];
+  return LAYER_ORDER.map((layer) => {
+    const attempts = executions.flat().filter((result) => result.layer === layer);
+    const last = attempts.at(-1)?.status ?? "not-attempted";
+    return {
+      layer,
+      status: last === "already-purged" ? "purged" : last,
+      purged: attempts.flatMap((result) => result.removed).length,
+      refilled: refill?.[layer].length ?? 0,
+      stale: verified[layer],
+    };
+  });
+}
+
+/** The heading of the panel: how the run stands, in words. */
+export function outcome(run: Run): { tone: "ok" | "bad" | "warn" | "ask"; title: string } {
+  switch (run.status) {
+    case "awaiting-approval":
+      return { tone: "ask", title: "Accepted by the policy. Do you approve it?" };
+    case "blocked":
+      return { tone: "bad", title: "Rejected by the policy. Nothing was purged." };
+    case "declined":
+      return { tone: "bad", title: "You rejected the plan. Nothing was purged." };
+    case "outdated":
+      return { tone: "warn", title: "The caches changed after the plan was made. Choose again." };
+    case "partial-failure": {
+      const failed = results(run).filter(({ status }) => status === "failed");
+      return { tone: "warn", title: `${names(failed.map(({ layer }) => layer))} failed.` };
+    }
+    case "completed": {
+      const stale = new Set(results(run).flatMap((result) => result.stale)).size;
+      return stale === 0
+        ? { tone: "ok", title: "Purged and verified: no stale objects." }
+        : { tone: "warn", title: `Purged, but verification found ${objects(stale)} still stale.` };
+    }
+    default:
+      return run.status;
+  }
+}
+
+type Cell = "affected" | "fresh" | "stale" | "";
+
+/** One cell per object of the layer. It repeats what the text next to it says. */
+function strip(cells: readonly Cell[], limit = false) {
+  return h(
     "div",
-    { class: "scroll" },
+    { class: limit ? "strip limit" : "strip", "aria-hidden": "true" },
+    cells.map((cell) => h("i", cell ? { class: cell } : {})),
+  );
+}
+
+function layerRow(layer: LayerName, value: string, cells: readonly Cell[], limit = false) {
+  return h(
+    "li",
+    {},
+    h("strong", {}, LAYER_NAMES[layer]),
+    h("span", { class: "role" }, LAYER_ROLES[layer]),
+    h("span", { class: "value" }, value),
+    strip(cells, limit),
+  );
+}
+
+/** The panel before the first choice. */
+export function startView(layers: Layers) {
+  return [
+    h("p", {}, "Choose a change, and see what the agent plans and what the policy says."),
+    h(
+      "ul",
+      { class: "layers" },
+      LAYER_ORDER.map((layer) => {
+        const held = layers[layer].copies();
+        return layerRow(
+          layer,
+          `${objects(held.length)}, 0 stale`,
+          held.map(() => "fresh"),
+        );
+      }),
+    ),
+  ];
+}
+
+function reasonsView({ violations }: Verdict, impact: readonly LayerImpact[]) {
+  const over = impact.filter(({ share }) => share > DEFAULT_POLICY.maxBlastRadius);
+  const shares = [...new Set(over.map(({ share }) => share))].map((share) => {
+    const layers = over.filter((layer) => layer.share === share).map(({ layer }) => layer);
+    return `${percent(share)} of ${names(layers)}`;
+  });
+  return h(
+    "ul",
+    { class: "reasons" },
+    violations
+      .filter(({ rule }) => rule !== "blast-radius")
+      .map(({ rule, message, value }) =>
+        rule === "protected-tag"
+          ? h("li", {}, h("strong", {}, "Protected tag: "), code(value))
+          : h("li", {}, message),
+      ),
+    shares.length > 0 &&
+      h(
+        "li",
+        {},
+        h("strong", {}, "Blast radius too large: "),
+        `${shares.join(", ")}. The maximum is ${LIMIT}.`,
+      ),
+  );
+}
+
+function objectsView(impact: readonly LayerImpact[], catalogue: Catalogue) {
+  const affected = affectedObjects(impact);
+  const items = h(
+    "ul",
+    { class: "objects" },
+    affected.map(({ key, notIn }) =>
+      h(
+        "li",
+        {},
+        catalogue.get(key)?.title ?? key,
+        " ",
+        code(key),
+        notIn.length > 0 && h("strong", { class: "missed" }, `Not reached in ${names(notIn)}`),
+      ),
+    ),
+  );
+  const count = affected.length === 1 ? "1 affected object" : `${affected.length} affected objects`;
+  return affected.length > LONG_LIST
+    ? h("details", { class: "affected" }, h("summary", {}, count), items)
+    : h("div", { class: "affected" }, h("h3", {}, count), items);
+}
+
+function resultView(run: Run, world: World) {
+  const rows = results(run);
+  if (rows.length === 0) return [];
+  const columns = ["Purged", "Refilled", "Held", "Stale"];
+  const refilled = run.status === "completed";
+  const failed = rows.filter(({ status }) => status === "failed").map(({ layer }) => layer);
+  return [
     h(
       "table",
-      {},
+      { "data-testid": "result" },
+      h("caption", {}, "Result in each cache"),
       h(
         "thead",
         {},
         h(
           "tr",
           {},
-          headings.map((heading) => h("th", { scope: "col" }, heading)),
+          ["Cache", ...columns].map((name) => h("th", { scope: "col" }, name)),
         ),
       ),
       h(
         "tbody",
         {},
-        rows.map(([first = "", ...rest]) =>
+        rows.map(({ layer, purged, refilled: stored, stale }) =>
           h(
             "tr",
             {},
-            h("th", { scope: "row" }, first),
-            rest.map((cell) => h("td", {}, cell)),
+            h("th", { scope: "row" }, LAYER_NAMES[layer]),
+            [purged, stored, world.layers[layer].copies().length, stale.length].map((value) =>
+              h("td", {}, String(value)),
+            ),
           ),
         ),
       ),
     ),
-  );
+    ...(refilled
+      ? [refillView(run, world.catalogue)]
+      : [
+          h(
+            "p",
+            {},
+            `${names(failed)} failed, so the execution stopped there and no refill has run. You can retry without approving again: caches already purged are left alone.`,
+          ),
+        ]),
+  ];
+}
 
-export function layersView(world: World) {
-  const stale = findStale(world.catalogue, world.layers);
-  return table(
-    ["Layer", "Objects held", "Stale objects"],
-    LAYER_ORDER.map((layer) => [
-      LAYER_NAMES[layer],
-      String(world.layers[layer].copies().length),
-      list(stale[layer]),
-    ]),
+/** Explains the refill, and where a stale copy came from if one spread. */
+function refillView(run: Run, catalogue: Catalogue) {
+  const stale = new Set(results(run).flatMap((result) => result.stale));
+  const stored = steps(run, "refill").flatMap((step) =>
+    LAYER_ORDER.flatMap((layer) => step.stored[layer].map((copy) => ({ ...copy, layer }))),
+  );
+  const spread = [...stale].flatMap((key) => {
+    const copies = stored.filter((copy) => copy.key === key && copy.from !== "shop");
+    const from = copies[0]?.from;
+    if (!from || from === "shop") return [];
+    const title = catalogue.get(key)?.title ?? key;
+    const layers = names(copies.map(({ layer }) => layer));
+    return `${LAYER_NAMES[from]} kept an old copy of “${title}”, which the plan did not reach there. On the next visit, ${layers} copied it back from ${LAYER_NAMES[from]}. A tag missing in one cache is enough to undo the purge.`;
+  });
+  return h(
+    "p",
+    { "data-testid": "refill" },
+    spread.length > 0
+      ? spread.join(" ")
+      : "The next visits brought the purged objects back from the shop, so every cache is full and fresh again.",
   );
 }
 
-export function planView({ plan, impact, verdict }: Review) {
+function definitions({ violations }: Verdict) {
+  const isProtected = violations.some(({ rule }) => rule === "protected-tag");
+  return h(
+    "dl",
+    {},
+    h("dt", {}, "Blast radius"),
+    h("dd", {}, `The share of a cache that a plan would purge. The policy allows up to ${LIMIT}.`),
+    isProtected && h("dt", {}, "Protected"),
+    isProtected &&
+      h("dd", {}, "A tag that no plan may purge, because a mistake there would cost too much."),
+  );
+}
+
+/** Everything under the heading of the panel. */
+export function panelView(run: Run, world: World, actions: Actions) {
+  const { plan, impact, verdict } = run.review;
+  const { catalogue, layers } = world;
+  const done = results(run);
+  const cells = ({ layer, keys, total }: LayerImpact): Cell[] => {
+    const stale = done.find((result) => result.layer === layer)?.stale ?? [];
+    const reached: Cell[] = keys.map((key) => {
+      if (run.status !== "completed") return "affected";
+      return stale.includes(key) ? "stale" : "fresh";
+    });
+    const missed: Cell[] =
+      run.status === "completed"
+        ? stale.filter((key) => !keys.includes(key)).map(() => "stale")
+        : [];
+    const rest = Array<Cell>(total - reached.length - missed.length).fill("");
+    return [...missed, ...reached, ...rest];
+  };
+  // The planner declares the order, so it may name something that is not a layer.
+  const order = plan.layerOrder.map((name) => {
+    const known = LAYER_ORDER.find((layer) => layer === name);
+    return known ? LAYER_NAMES[known] : name;
+  });
+
   return [
-    h("p", {}, "Tags to purge: ", h("code", {}, plan.tags.join(", "))),
-    h("p", {}, "Layer order: ", plan.layerOrder.join(" → ")),
-    table(
-      ["Layer", "Affected", "Blast radius", "Affected objects"],
-      impact.map(({ layer, keys, total, share }) => [
-        LAYER_NAMES[layer],
-        `${keys.length} of ${total}`,
-        percent(share),
-        list(keys),
-      ]),
-    ),
+    ...(verdict.accepted ? [] : [reasonsView(verdict, impact)]),
     h(
       "p",
-      { class: verdict.accepted ? "verdict ok" : "verdict bad", "data-testid": "verdict" },
-      verdict.accepted ? "Policy verdict: accepted." : "Policy verdict: rejected.",
+      { class: "plan" },
+      "The agent planned to purge ",
+      ...plan.tags.flatMap((tag, i) => [i ? ", " : "", code(tag)]),
+      h("span", { class: "order" }, `Order: ${order.join(" → ")}`),
     ),
-    !verdict.accepted &&
-      h(
-        "ul",
-        {},
-        verdict.violations.map((violation) =>
-          h("li", {}, h("strong", {}, violation.rule), `: ${violation.message}`),
+    h(
+      "ul",
+      { class: "layers", "data-testid": "impact" },
+      impact.map((layer) =>
+        layerRow(
+          layer.layer,
+          `${layer.keys.length} of ${layer.total}, ${percent(layer.share)} (max. ${LIMIT})`,
+          cells(layer),
+          true,
         ),
       ),
+    ),
+    objectsView(impact, catalogue),
+    ...(run.status === "awaiting-approval"
+      ? [
+          h(
+            "p",
+            { class: "actions" },
+            button("Approve and purge", actions.approve),
+            button("Reject", actions.decline),
+          ),
+        ]
+      : []),
+    ...resultView(run, { catalogue, layers }),
+    ...(run.status === "partial-failure"
+      ? [h("p", { class: "actions" }, button("Retry", actions.retry))]
+      : []),
+    definitions(verdict),
+    h(
+      "details",
+      { class: "trace" },
+      h("summary", {}, `Trace of the run: ${run.trace.length} steps`),
+      traceView(run.trace),
+    ),
   ];
 }
 
@@ -113,11 +357,6 @@ function describeStep(step: TraceStep): [title: string, detail: string] {
           )
           .join("; "),
       ];
-    case "verification":
-      return [
-        `Verification after the ${step.after}`,
-        LAYER_ORDER.map((layer) => `${layer} stale: ${list(step.stale[layer])}`).join("; "),
-      ];
     case "refill":
       return [
         "Refill",
@@ -125,6 +364,11 @@ function describeStep(step: TraceStep): [title: string, detail: string] {
           (layer) =>
             `${layer} stored: ${list(step.stored[layer].map(({ key, from }) => `${key} from ${from}`))}`,
         ).join("; "),
+      ];
+    case "verification":
+      return [
+        `Verification after the ${step.after}`,
+        LAYER_ORDER.map((layer) => `${layer} stale: ${list(step.stale[layer])}`).join("; "),
       ];
     default:
       return unknownStep(step);
@@ -135,10 +379,10 @@ function unknownStep(step: never): never {
   throw new Error(`Unknown trace step: ${JSON.stringify(step)}`);
 }
 
-export function traceView(trace: readonly TraceStep[]) {
+function traceView(trace: readonly TraceStep[]) {
   return h(
     "ol",
-    { class: "trace" },
+    {},
     trace.map((step) => {
       const [title, detail] = describeStep(step);
       return h("li", { "data-kind": step.kind }, h("strong", {}, title), ` ${detail}`);

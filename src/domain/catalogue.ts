@@ -42,10 +42,9 @@ export function createCatalogue(seed: number = DEFAULT_SEED): Catalogue {
     const listed: string[] = [];
     for (let i = 0; i < PRODUCTS_PER_CATEGORY; i += 1) {
       const tag = `product:${product}`;
-      const price = (10 + Math.floor(next() * 190)).toFixed(2);
       const sale = onSale.has(product) ? ["campaign:sale"] : [];
       add(tag, `Product page ${product}`, [tag, `category:${category}`, ...sale, "layout:global"]);
-      add(`price:es:${product}`, `Spanish price of ${product}: ${price} €`, [tag, "price:es"]);
+      add(`price:es:${product}`, `Spanish price of product ${product}`, [tag, "price:es"]);
       listed.push(tag);
       product += 1;
     }
