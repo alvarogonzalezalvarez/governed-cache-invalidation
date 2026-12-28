@@ -112,6 +112,7 @@ No guarantee loses its test. These assertions change because the behaviour does:
 | The reset button clears a run | A new scenario starts clean |
 | Eval of the under-purge: 1 stale copy, in Redis | The same, plus 3 stale copies after the refill |
 | Trace of an executed run ends in a verification | It continues with a refill and a second one |
+| Verdict, status, verification and control texts of the old layout | The same facts in the new texts: the heading of the panel states the outcome, and the button says "Approve and purge" |
 | A rejection leaves 55 objects in the table of layers | The panel says that nothing was purged, and a unit test compares the layers |
 
 ## Risks / Trade-offs

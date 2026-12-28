@@ -36,12 +36,12 @@ Each task names the check that proves it is done.
   "Run panel without searching" and of the narrow screen, at the sizes in the spec.
 - [x] 3.2 Move the focus to the outcome after each action. Check: browser tests of the focus
   with the keyboard only, and of the contrast in both schemes, without a new dependency.
-- [ ] 3.3 Take screenshots of every state at 1280×800 and 390×844, in both schemes, and show
+- [x] 3.3 Take screenshots of every state at 1280×800 and 390×844, in both schemes, and show
   them to the author. Check: the author accepts the visual result.
 
 ## 4. Integration
 
-- [ ] 4.1 Run the full verification. Check: `pnpm verify` passes, and every assertion that
+- [x] 4.1 Run the full verification. Check: `pnpm verify` passes, and every assertion that
   changed is in the table of design D8.
 
 ## Workflow follow-up
