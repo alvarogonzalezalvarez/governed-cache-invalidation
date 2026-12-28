@@ -51,7 +51,7 @@ portfolio links to it.
 - A Spanish version of the interface.
 - The portfolio entry, which waits until this change is live.
 
-## Assumptions to approve (G1)
+## Assumptions approved by the author (G1, 2026-12-28)
 
 1. The refill runs by itself after a completed execution, without another click. It does
    not run after a partial failure until the retry completes.
