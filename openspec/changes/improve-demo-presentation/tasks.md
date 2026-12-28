@@ -4,17 +4,17 @@ Each task names the check that proves it is done.
 
 ## 1. Clean runs and refill
 
-- [ ] 1.1 Start every scenario from a new world and remove `reset` from the session.
+- [x] 1.1 Start every scenario from a new world and remove `reset` from the session.
   Check: unit tests for a run after a rejected one, the same scenario twice, an undecided
   plan and a planner failure.
-- [ ] 1.2 Add the refill to the domain and extend the import rule of `src/mcp/` to it.
+- [x] 1.2 Add the refill to the domain and extend the import rule of `src/mcp/` to it.
   Check: unit tests for a correct plan, a stale copy that spreads from Redis, and an
   approved plan run again after the refill; `pnpm check:lint` fails on a temporary import
   of the refill from `src/mcp/`.
-- [ ] 1.3 Run the refill and the second verification from the session and record both in
+- [x] 1.3 Run the refill and the second verification from the session and record both in
   the trace. Check: unit tests for a completed run, a rejected one, and a partial failure
   that refills only after its retry.
-- [ ] 1.4 Report stale content after the refill in the evals, keeping every current metric
+- [x] 1.4 Report stale content after the refill in the evals, keeping every current metric
   and its value. Check: `pnpm test`, with 1 and 3 stale copies in the under-purge eval.
 
 ## 2. Run panel
