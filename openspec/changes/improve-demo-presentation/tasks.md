@@ -19,22 +19,22 @@ Each task names the check that proves it is done.
 
 ## 2. Run panel
 
-- [ ] 2.1 Group the affected objects by object, and drop the amount from the price titles.
+- [x] 2.1 Group the affected objects by object, and drop the amount from the price titles.
   Check: unit tests for products 101 and 103 and for the VAT change.
-- [ ] 2.2 Build the static skeleton with the explanation, the scenarios, the definitions and
+- [x] 2.2 Build the static skeleton with the explanation, the scenarios, the definitions and
   the breakdown of the shop, counted from the catalogue. Check: browser tests of "The page
   explains itself" and "Vocabulary is defined".
-- [ ] 2.3 Build the panel for accepted, rejected, declined and outdated plans, with the
+- [x] 2.3 Build the panel for accepted, rejected, declined and outdated plans, with the
   collapsed list and the trace. Check: browser tests of "Rejected plans show what was
   attempted", "Affected objects are listed once" and "Trace on demand".
-- [ ] 2.4 Show the result per layer, the partial failure and its retry. Check: browser tests
+- [x] 2.4 Show the result per layer, the partial failure and its retry. Check: browser tests
   of "Result per layer" and "Every scenario starts clean".
 
 ## 3. Visual design and access
 
-- [ ] 3.1 Style the page in light and dark, for desktop and phone. Check: browser tests of
+- [x] 3.1 Style the page in light and dark, for desktop and phone. Check: browser tests of
   "Run panel without searching" and of the narrow screen, at the sizes in the spec.
-- [ ] 3.2 Move the focus to the outcome after each action. Check: browser tests of the focus
+- [x] 3.2 Move the focus to the outcome after each action. Check: browser tests of the focus
   with the keyboard only, and of the contrast in both schemes, without a new dependency.
 - [ ] 3.3 Take screenshots of every state at 1280×800 and 390×844, in both schemes, and show
   them to the author. Check: the author accepts the visual result.
