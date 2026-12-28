@@ -34,6 +34,7 @@ test("reject: nothing is purged and the trace says so", async ({ page }) => {
   await choose(page, PRICE);
   await reject(page).click();
   await expect(outcome(page)).toHaveText("You rejected the plan. Nothing was purged.");
+  await expect(panel(page).locator(".verdict")).toHaveText("The policy had accepted this plan.");
   await expect(page.getByTestId("result")).toHaveCount(0);
   await expect(trace(page).last()).toHaveText("Approval rejected");
   await expect(approve(page)).toHaveCount(0);
@@ -53,6 +54,7 @@ test("a partial failure names its layer and is retried without a new approval", 
   await choose(page, PRICE);
   await approve(page).click();
   await expect(outcome(page)).toHaveText("Varnish failed.");
+  await expect(panel(page).locator(".verdict")).toHaveText("The policy had accepted this plan.");
   await expect(panel(page)).toContainText("no refill has run");
   await expectResult(page, ["Redis 3 0 52 0", "Varnish 0 0 55 3", "Akamai 0 0 55 3"]);
   await expect(approve(page)).toHaveCount(0);
@@ -67,6 +69,7 @@ test("under-purge is reported with its layer, and with its spread", async ({ pag
   await approve(page).click();
   await expect(outcome(page)).toHaveText("Purged, but verification found 1 object still stale.");
   await expectResult(page, ["Redis 2 2 55 1", "Varnish 3 3 55 1", "Akamai 3 3 55 1"]);
+  await expect(panel(page).locator(".verdict")).toHaveText("The policy had accepted this plan.");
   await expect(page.getByTestId("refill")).toContainText(
     "Redis kept an old copy of “Category listing: shoes”",
   );

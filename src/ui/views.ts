@@ -181,7 +181,6 @@ function resultView(run: Run, world: World) {
   const rows = results(run);
   if (rows.length === 0) return [];
   const columns = ["Purged", "Refilled", "Held", "Stale"];
-  const refilled = run.status === "completed";
   const failed = rows.filter(({ status }) => status === "failed").map(({ layer }) => layer);
   return [
     h(
@@ -212,16 +211,14 @@ function resultView(run: Run, world: World) {
         ),
       ),
     ),
-    ...(refilled
-      ? [refillView(run, world.catalogue)]
-      : [
-          h(
-            "p",
-            {},
-            `${names(failed)} failed, so the execution stopped there and no refill has run. You can retry without approving again: caches already purged are left alone.`,
-          ),
-        ]),
-  ];
+    run.status === "completed" && refillView(run, world.catalogue),
+    run.status === "partial-failure" &&
+      h(
+        "p",
+        {},
+        `${names(failed)} failed, so the execution stopped there and no refill has run. You can retry without approving again: caches already purged are left alone.`,
+      ),
+  ].filter((view) => view !== false);
 }
 
 /** Explains the refill, and where a stale copy came from if one spread. */
@@ -253,7 +250,7 @@ function definitions({ violations }: Verdict) {
     "dl",
     {},
     h("dt", {}, "Blast radius"),
-    h("dd", {}, `The share of a cache that a plan would purge. The policy allows up to ${LIMIT}.`),
+    h("dd", {}, `The share of a cache that a plan would purge: the policy allows up to ${LIMIT}.`),
     isProtected && h("dt", {}, "Protected"),
     isProtected &&
       h("dd", {}, "A tag that no plan may purge, because a mistake there would cost too much."),
@@ -286,6 +283,10 @@ export function panelView(run: Run, world: World, actions: Actions) {
 
   return [
     ...(verdict.accepted ? [] : [reasonsView(verdict, impact)]),
+    // Once the heading tells the result, the verdict still has to be on the page.
+    ...(verdict.accepted && run.status !== "awaiting-approval"
+      ? [h("p", { class: "verdict" }, "The policy had accepted this plan.")]
+      : []),
     h(
       "p",
       { class: "plan" },

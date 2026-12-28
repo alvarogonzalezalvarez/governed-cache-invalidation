@@ -3,6 +3,7 @@ import { createFakePlanner } from "../../src/agent/fake-planner.ts";
 import { fingerprint, LAYER_ORDER } from "../../src/domain/layers.ts";
 import { createWorld } from "../../src/domain/world.ts";
 import { Session, type Run } from "../../src/ui/session.ts";
+import { outcome } from "../../src/ui/views.ts";
 
 const affected = (run: Run) => run.review.impact.map(({ keys, total }) => [keys.length, total]);
 
@@ -63,6 +64,7 @@ describe("approval gate", () => {
     const changed = fingerprint(session.world.layers);
     session.approve();
     expect(run.status).toBe("outdated");
+    expect(outcome(run).title).toBe("The caches changed after the plan was made. Choose again.");
     expect(fingerprint(session.world.layers)).toBe(changed);
     expect(run.trace.at(-1)).toMatchObject({ kind: "approval", decision: "refused" });
   });

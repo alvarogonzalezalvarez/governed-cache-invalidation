@@ -175,7 +175,7 @@ dd,
 }
 code {
   font:
-    0.9375em ui-monospace,
+    1em ui-monospace,
     monospace;
   overflow-wrap: anywhere;
 }

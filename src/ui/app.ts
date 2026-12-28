@@ -46,7 +46,7 @@ function shopView(catalogue: Catalogue) {
       h(
         "dd",
         {},
-        "A label that cached objects share. Purging a tag removes every object that carries it.",
+        "A label that cached objects share, so that one purge removes every object that carries it.",
       ),
       h("dt", {}, "Stale"),
       h("dd", {}, "A cached copy that is older than the current content of the shop."),

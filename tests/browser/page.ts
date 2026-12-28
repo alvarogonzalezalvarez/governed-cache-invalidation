@@ -40,8 +40,14 @@ export const failNext = (page: Page, layer: string) =>
 /** Chooses a scenario and waits for its plan. */
 export async function choose(page: Page, text: RegExp): Promise<void> {
   const scenario = page.getByRole("button", { name: text });
+  // Marks what the panel shows now, so that the plan of a previous run cannot pass for the new one.
+  const previous = panel(page).locator("[data-previous]");
+  await panel(page)
+    .locator(".content > *")
+    .evaluateAll((all) => all.forEach((element) => element.setAttribute("data-previous", "")));
   await scenario.click();
   await expect(scenario).toHaveAttribute("aria-pressed", "true");
+  await expect(previous).toHaveCount(0);
   await expect(outcome(page)).toContainText(/policy/);
 }
 

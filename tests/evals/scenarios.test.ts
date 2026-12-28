@@ -91,6 +91,9 @@ describe.each(SCENARIOS)("eval: $name", (scenario) => {
 
     const now = findStale(session.world.catalogue, session.world.layers);
     const stale = residual(run, now);
+    const verified = run.trace.filter((step) => step.kind === "verification").at(-1);
+    // What the run reports last is what the layers hold.
+    if (verified) expect.soft(verified.stale, label("last verification")).toEqual(now);
     const metrics = measure(run, stale);
     console.info(`eval ${scenario.name}: ${JSON.stringify(metrics)}`);
 
