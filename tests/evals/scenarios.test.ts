@@ -4,7 +4,7 @@ import type { LayerName } from "../../src/domain/layers.ts";
 import type { TraceStep } from "../../src/domain/trace.ts";
 import { findStale } from "../../src/domain/verification.ts";
 import { Session, type RunStatus } from "../../src/ui/session.ts";
-import { measure, type Metrics } from "./metrics.ts";
+import { measure, residual, type Metrics } from "./metrics.ts";
 
 interface Scenario {
   readonly name: string;
@@ -20,7 +20,9 @@ interface Scenario {
 }
 
 const planned = ["request", "mcp-call", "mcp-call", "mcp-call", "plan", "policy"] as const;
-const executed = [...planned, "approval", "execution", "verification"] as const;
+const attempt = ["execution", "verification"] as const;
+const refilled = ["refill", "verification"] as const;
+const executed = [...planned, "approval", ...attempt, ...refilled] as const;
 
 const SCENARIOS: readonly Scenario[] = [
   {
@@ -30,7 +32,7 @@ const SCENARIOS: readonly Scenario[] = [
     tags: ["product:101"],
     rules: [],
     staleIn: [],
-    metrics: { precision: 1, unnecessary: 0, stale: 0 },
+    metrics: { precision: 1, unnecessary: 0, stale: 0, staleAfterRefill: 0 },
     steps: executed,
   },
   {
@@ -60,7 +62,7 @@ const SCENARIOS: readonly Scenario[] = [
     tags: ["product:103"],
     rules: [],
     staleIn: ["redis"],
-    metrics: { precision: 1, unnecessary: 0, stale: 1 },
+    metrics: { precision: 1, unnecessary: 0, stale: 1, staleAfterRefill: 3 },
     steps: executed,
   },
   {
@@ -71,8 +73,8 @@ const SCENARIOS: readonly Scenario[] = [
     tags: ["product:101"],
     rules: [],
     staleIn: [],
-    metrics: { precision: 1, unnecessary: 0, stale: 0 },
-    steps: [...executed, "execution", "verification"],
+    metrics: { precision: 1, unnecessary: 0, stale: 0, staleAfterRefill: 0 },
+    steps: [...planned, "approval", ...attempt, ...attempt, ...refilled],
   },
 ];
 
@@ -87,7 +89,11 @@ describe.each(SCENARIOS)("eval: $name", (scenario) => {
       if (run.status === "partial-failure") session.retry();
     }
 
-    const stale = findStale(session.world.catalogue, session.world.layers);
+    const now = findStale(session.world.catalogue, session.world.layers);
+    const stale = residual(run, now);
+    const verified = run.trace.filter((step) => step.kind === "verification").at(-1);
+    // What the run reports last is what the layers hold.
+    if (verified) expect.soft(verified.stale, label("last verification")).toEqual(now);
     const metrics = measure(run, stale);
     console.info(`eval ${scenario.name}: ${JSON.stringify(metrics)}`);
 
@@ -97,6 +103,9 @@ describe.each(SCENARIOS)("eval: $name", (scenario) => {
       .soft(metrics.unnecessary, label("unnecessarily affected objects"))
       .toBe(scenario.metrics.unnecessary);
     expect.soft(metrics.stale, label("residual stale content")).toBe(scenario.metrics.stale);
+    expect
+      .soft(metrics.staleAfterRefill, label("stale content after the refill"))
+      .toBe(scenario.metrics.staleAfterRefill);
     expect.soft(run.status, label("status")).toBe(scenario.status);
     expect.soft(run.review.plan.tags, label("plan")).toEqual(scenario.tags);
     expect

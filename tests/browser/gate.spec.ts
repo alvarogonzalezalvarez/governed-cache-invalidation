@@ -1,66 +1,107 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import {
+  approve,
+  choose,
+  expectResult,
+  failNext,
+  impact,
+  objects,
+  outcome,
+  panel,
+  PRICE,
+  reject,
+  RENAME,
+  retry,
+  test,
+  trace,
+  VAT,
+} from "./page.ts";
 
-let errors: string[] = [];
-
-test.beforeEach(async ({ page }) => {
-  errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  await page.goto("/");
-});
-
-test.afterEach(() => expect(errors).toEqual([]));
-
-const layers = (page: Page) => page.getByRole("region", { name: "Cache layers" });
-const approve = (page: Page) => page.getByRole("button", { name: "Approve and execute" });
-const send = (page: Page, text: RegExp) => page.getByRole("button", { name: text }).click();
-
-test("approve: the plan is shown, then executed and verified", async ({ page }) => {
-  await send(page, /price of product 101/);
-  const plan = page.getByRole("region", { name: "2. Review the plan" });
-  await expect(plan).toContainText("product:101");
-  await expect(plan).toContainText("3 of 55");
-  await expect(plan.getByTestId("verdict")).toHaveText("Policy verdict: accepted.");
-  await expect(layers(page)).toContainText("price:es:101");
+test("approve: the plan is shown, then executed, verified and refilled", async ({ page }) => {
+  await choose(page, PRICE);
+  await expect(outcome(page)).toHaveText("Accepted by the policy. Do you approve it?");
+  await expect(panel(page).locator(".plan")).toContainText("product:101");
+  await expect(impact(page)).toHaveCount(3);
+  for (const layer of await impact(page).all()) await expect(layer).toContainText("3 of 55, 5.5%");
+  await expect(objects(page).filter({ hasText: "price:es:101" })).toHaveCount(1);
 
   await approve(page).click();
-  await expect(page.getByTestId("verification")).toContainText("no stale objects");
-  await expect(layers(page).getByRole("cell", { name: "52" })).toHaveCount(3);
+  await expect(outcome(page)).toHaveText("Purged and verified: no stale objects.");
+  await expectResult(page, ["Redis 3 3 55 0", "Varnish 3 3 55 0", "Akamai 3 3 55 0"]);
 });
 
 test("reject: nothing is purged and the trace says so", async ({ page }) => {
-  await send(page, /price of product 101/);
-  await page.getByRole("button", { name: "Reject" }).click();
-  await expect(page.getByRole("status")).toContainText("Nothing was purged");
-  await expect(layers(page).getByRole("cell", { name: "55" })).toHaveCount(3);
-  await expect(page.locator(".trace li").last()).toHaveText("Approval rejected");
+  await choose(page, PRICE);
+  await reject(page).click();
+  await expect(outcome(page)).toHaveText("You rejected the plan. Nothing was purged.");
+  await expect(panel(page).locator(".verdict")).toHaveText("The policy had accepted this plan.");
+  await expect(page.getByTestId("result")).toHaveCount(0);
+  await expect(trace(page).last()).toHaveText("Approval rejected");
   await expect(approve(page)).toHaveCount(0);
 });
 
 test("a plan rejected by the policy offers no approval", async ({ page }) => {
-  await send(page, /every Spanish price/);
-  await expect(page.getByTestId("verdict")).toHaveText("Policy verdict: rejected.");
-  await expect(page.getByRole("region", { name: "2. Review the plan" })).toContainText(
-    "blast radius",
-  );
+  await choose(page, VAT);
+  await expect(outcome(page)).toHaveText("Rejected by the policy. Nothing was purged.");
+  await expect(panel(page).locator(".reasons")).toContainText("Blast radius");
   await expect(approve(page)).toHaveCount(0);
 });
 
-test("a partial failure is retried without a new approval", async ({ page }) => {
-  await page.getByLabel("Simulate a failure").selectOption("varnish");
-  await send(page, /price of product 101/);
+test("a partial failure names its layer and is retried without a new approval", async ({
+  page,
+}) => {
+  await failNext(page, "varnish");
+  await choose(page, PRICE);
   await approve(page).click();
-  await expect(page.getByRole("status")).toContainText("One layer failed");
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByTestId("verification")).toContainText("no stale objects");
+  await expect(outcome(page)).toHaveText("Varnish failed.");
+  await expect(panel(page).locator(".verdict")).toHaveText("The policy had accepted this plan.");
+  await expect(panel(page)).toContainText("no refill has run");
+  await expectResult(page, ["Redis 3 0 52 0", "Varnish 0 0 55 3", "Akamai 0 0 55 3"]);
+  await expect(approve(page)).toHaveCount(0);
+
+  await retry(page).click();
+  await expect(outcome(page)).toHaveText("Purged and verified: no stale objects.");
+  await expectResult(page, ["Redis 3 3 55 0", "Varnish 3 3 55 0", "Akamai 3 3 55 0"]);
 });
 
-test("under-purge is reported with its layer, and reset clears it", async ({ page }) => {
-  await send(page, /new name/);
+test("under-purge is reported with its layer, and with its spread", async ({ page }) => {
+  await choose(page, RENAME);
   await approve(page).click();
-  await expect(page.getByTestId("verification")).toContainText("Redis (origin): listing:shoes");
-  await page.getByRole("button", { name: "Reset shop and caches" }).click();
-  await expect(layers(page).getByRole("cell", { name: "none" })).toHaveCount(3);
+  await expect(outcome(page)).toHaveText("Purged, but verification found 1 object still stale.");
+  await expectResult(page, ["Redis 2 2 55 1", "Varnish 3 3 55 1", "Akamai 3 3 55 1"]);
+  await expect(panel(page).locator(".verdict")).toHaveText("The policy had accepted this plan.");
+  await expect(page.getByTestId("refill")).toContainText(
+    "Redis kept an old copy of “Category listing: shoes”",
+  );
+  await expect(page.getByTestId("refill")).toContainText(
+    "Varnish and Akamai copied it back from Redis",
+  );
+  await expect(trace(page).filter({ hasText: "Verification after the purge" })).toContainText(
+    "redis stale: listing:shoes; varnish stale: none; akamai stale: none",
+  );
+});
+
+test("a new scenario starts clean after a rejected plan", async ({ page }) => {
+  await choose(page, VAT);
+  await choose(page, PRICE);
+  for (const layer of await impact(page).all()) await expect(layer).toContainText("3 of 55");
+  await approve(page).click();
+  await expect(outcome(page)).toHaveText("Purged and verified: no stale objects.");
+});
+
+test("the same scenario can run twice", async ({ page }) => {
+  await choose(page, PRICE);
+  await approve(page).click();
+  await expect(page.getByTestId("result")).toBeVisible();
+  await choose(page, PRICE);
+  await expect(approve(page)).toBeVisible();
+  for (const layer of await impact(page).all()) await expect(layer).toContainText("3 of 55");
+});
+
+test("choosing another scenario discards an undecided plan", async ({ page }) => {
+  await choose(page, PRICE);
+  await choose(page, RENAME);
+  await expect(panel(page).locator(".plan")).toContainText("product:103");
+  await expect(panel(page)).not.toContainText("product:101");
+  await expect(impact(page).filter({ hasText: "Akamai" })).toContainText("3 of 55");
 });

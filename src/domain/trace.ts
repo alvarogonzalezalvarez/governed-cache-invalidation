@@ -1,6 +1,7 @@
 import type { LayerImpact } from "./blast-radius.ts";
 import type { Execution } from "./executor.ts";
 import type { Plan, Verdict } from "./policy.ts";
+import type { Refill } from "./refill.ts";
 import type { StaleObjects } from "./verification.ts";
 
 export type TraceStep =
@@ -23,4 +24,10 @@ export type TraceStep =
       readonly reason?: string;
     }
   | { readonly kind: "execution"; readonly attempt: number; readonly result: Execution }
-  | { readonly kind: "verification"; readonly stale: StaleObjects };
+  | {
+      readonly kind: "verification";
+      /** What the layers had just been through. */
+      readonly after: "purge" | "refill";
+      readonly stale: StaleObjects;
+    }
+  | { readonly kind: "refill"; readonly stored: Refill };

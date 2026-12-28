@@ -4,7 +4,7 @@ Demo of governed cache invalidation by tags over MCP. An agent proposes a plan, 
 
 **Live demo:** <https://cache-lab.alvarogonzalezalvarez.com>
 
-> **Status:** v1 is live, with a fake model. Its behaviour is specified in [`openspec/specs/cache-invalidation/`](openspec/specs/cache-invalidation/spec.md), and its approved proposal is in the [archive](openspec/changes/archive/2026-12-28-governed-cache-invalidation/).
+> **Status:** v1 is live, with a fake model. Its behaviour is specified in [`openspec/specs/`](openspec/specs/), and the approved proposals are in the [archive](openspec/changes/archive/).
 
 Everything is simulated, with synthetic data, and runs in the browser. Decisions are recorded in `docs/adr/`, and the rules for coding agents in [`AGENTS.md`](AGENTS.md).
 
