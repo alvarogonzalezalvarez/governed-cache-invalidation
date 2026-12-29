@@ -260,7 +260,7 @@ function definitions({ violations }: Verdict) {
 /** Everything under the heading of the panel. */
 export function panelView(run: Run, world: World, actions: Actions) {
   const { plan, impact, verdict } = run.review;
-  const { catalogue, layers } = world;
+  const { catalogue } = world;
   const done = results(run);
   const cells = ({ layer, keys, total }: LayerImpact): Cell[] => {
     const stale = done.find((result) => result.layer === layer)?.stale ?? [];
@@ -317,7 +317,7 @@ export function panelView(run: Run, world: World, actions: Actions) {
           ),
         ]
       : []),
-    ...resultView(run, { catalogue, layers }),
+    ...resultView(run, world),
     ...(run.status === "partial-failure"
       ? [h("p", { class: "actions" }, button("Retry", actions.retry))]
       : []),

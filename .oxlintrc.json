@@ -34,6 +34,35 @@
       }
     },
     {
+      "files": ["src/domain/inspector.ts", "src/domain/inspection.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/agent/**",
+                  "**/mcp/**",
+                  "**/ui/**",
+                  "@modelcontextprotocol/*",
+                  "**/catalogue*",
+                  "**/executor*",
+                  "**/layers*",
+                  "**/probes*",
+                  "**/refill*",
+                  "**/verification*",
+                  "**/visit*",
+                  "**/world*"
+                ],
+                "message": "The inspector learns only from the answers to its requests: it must not see the layers or the catalogue."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/agent/**/*.ts"],
       "rules": {
         "no-restricted-imports": [
@@ -57,8 +86,17 @@
           {
             "patterns": [
               {
-                "group": ["**/executor*", "**/refill*", "**/agent/**", "**/ui/**"],
-                "message": "The MCP server exposes read and plan tools only: it must not reach the executor or the refill."
+                "group": [
+                  "**/executor*",
+                  "**/refill*",
+                  "**/inspector*",
+                  "**/probes*",
+                  "**/visit*",
+                  "**/world*",
+                  "**/agent/**",
+                  "**/ui/**"
+                ],
+                "message": "The MCP server exposes read and plan tools only: it must not reach the executor or the refill, nor start an inspection."
               }
             ]
           }

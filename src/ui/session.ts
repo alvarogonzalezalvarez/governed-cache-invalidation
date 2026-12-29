@@ -56,7 +56,7 @@ export class Session {
     this.#run = undefined;
     this.#approval = undefined;
     this.#attempt = 0;
-    const changed = request.changes(world.catalogue);
+    const changed = request.changes?.(world.catalogue) ?? [];
 
     const { id, text } = request;
     const trace: TraceStep[] = [{ kind: "request", id, text, changed }];
@@ -65,7 +65,7 @@ export class Session {
     });
     const plan = await this.#planner.plan({ id, text }, client).finally(() => client.close());
     // Changed only once there is a plan, so that a planner failure leaves the shop as it was.
-    changeContent(world.catalogue, changed);
+    changeContent(world.catalogue, changed, request.edit);
 
     const shown = review(world.layers, plan);
     trace.push(
