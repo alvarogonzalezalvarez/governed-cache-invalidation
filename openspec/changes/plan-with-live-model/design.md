@@ -91,6 +91,19 @@ The trace of `check-120` gains a verification, so the steps expected for it in `
 
 The choice goes below the scenarios, or is very small. The first scenario has to stay visible without scrolling, and since `inspect-stale-objects` the definitions of tag and stale come before it. Measured when that change was implemented, the first scenario ends at 813 px of 844 on a phone (390×844) and at 663 px of 800 on a desktop (1280×800), so 31 px are left on a phone. Another system font could use up part of them.
 
+### D11. Place in the result panel
+
+`group-inspection-with-outcome` fixes the order of the panel: outcome, inspection, plan and decision, results, definitions, trace. What this change adds goes here:
+
+| Addition | Place |
+|---|---|
+| Choice of planner, text of the request and notice about Anthropic | Outside the panel, with the scenarios (D10) |
+| Reason of a failed live run, and the action that runs the fake | The outcome: the title and its explanation |
+| Answer contradicted by the verification, with the stale objects | The outcome: the explanation of a run without a plan |
+| Model, calls, tokens, cost and time, or "no model" for the fake | One line after the definitions and right before the trace |
+
+The cost goes last because it describes the run and not its result, and because higher up it would push the decision down.
+
 ## Risks / Trade-offs
 
 - **One visitor can spend the budget of the day.** → The loss is at most 0.50 US dollars and the fake still works. [Cloudflare advises against limiting by IP](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), and accounts are out of scope. Revisit if it happens.

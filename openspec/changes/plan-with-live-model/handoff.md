@@ -1,6 +1,6 @@
 # Handoff: plan-with-live-model
 
-The author approved the proposal (G1) on 2026-12-29. The changes that go before it, `inspect-before-planning`, `inspect-after-refill` and `inspect-stale-objects`, are archived.
+The author approved the proposal (G1) on 2026-12-29. The changes that go before it, `inspect-before-planning`, `inspect-after-refill` and `inspect-stale-objects`, are archived. `group-inspection-with-outcome` also goes before it: do not start until it is archived.
 
 Suggested model for the implementation: Sonnet, and Opus for sections 1 and 3: the first because errors there cost money, the second because the specification cannot settle the visual result. Work on the branch `feat/plan-with-live-model`.
 

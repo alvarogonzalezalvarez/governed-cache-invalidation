@@ -4,7 +4,7 @@
 
 The fake planner chooses its answer from the id of the request and never reads the text. The demo therefore proves its policy and its flow, and says nothing about whether a model can be trusted with the decision. This change puts a real model behind the same interface, under the limits of ADR 0002, and measures how often it is right before visitors see it.
 
-It follows `inspect-before-planning`, `inspect-after-refill` and `inspect-stale-objects`, which are archived.
+It follows `inspect-before-planning`, `inspect-after-refill` and `inspect-stale-objects`, which are archived, and `group-inspection-with-outcome`, which has to be archived before this change starts.
 
 ## What Changes
 
