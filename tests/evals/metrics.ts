@@ -1,4 +1,5 @@
 import type { StaleObjects } from "../../src/domain/verification.ts";
+import type { Review } from "../../src/domain/review.ts";
 import type { Run } from "../../src/ui/session.ts";
 
 export interface Metrics {
@@ -21,12 +22,24 @@ function verified(run: Run, after: "purge" | "refill"): StaleObjects | undefined
 export const residual = (run: Run, now: StaleObjects): StaleObjects =>
   verified(run, "purge") ?? now;
 
+/** The plan of a run that has one. */
+export function planOf(run: Run): Review {
+  if (run.outcome.kind !== "plan") throw new Error(`The run has no plan: ${run.outcome.kind}`);
+  return run.outcome.review;
+}
+
+/** What an eval without a plan reports, instead of the metrics of a plan. */
+export function answerOf(run: Run): { readonly outcome: string } {
+  if (run.outcome.kind === "plan") throw new Error("The run has a plan: measure it.");
+  return { outcome: run.outcome.kind === "no-purge" ? "no purge needed" : "question" };
+}
+
 const count = (stale: StaleObjects): number => Object.values(stale).flat().length;
 
 export function measure(run: Run, stale: StaleObjects): Metrics {
   const request = run.trace.find((step) => step.kind === "request");
   const changed = new Set(request?.changed);
-  const planned = run.review.impact.flatMap((layer) => layer.keys);
+  const planned = planOf(run).impact.flatMap((layer) => layer.keys);
   const unnecessary = planned.filter((key) => !changed.has(key)).length;
   const refilled = verified(run, "refill");
   return {

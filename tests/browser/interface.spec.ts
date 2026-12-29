@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import {
   approve,
+  CHECK,
   CHECKOUT,
   choose,
   expectVisible,
@@ -8,6 +9,7 @@ import {
   FOOTER,
   impact,
   objects,
+  OLD_NAME,
   outcome,
   panel,
   PRICE,
@@ -15,9 +17,12 @@ import {
   RENAME,
   retry,
   SCENARIOS,
+  SIZE_GUIDE,
   SIZES,
+  SOME_PRICE,
   test,
   trace,
+  UNPLANNED,
   VAT,
 } from "./page.ts";
 
@@ -50,6 +55,14 @@ const STATES: Readonly<Record<string, (page: Page) => Promise<void>>> = {
     await choose(page, RENAME);
     await approve(page).click();
   },
+  "different copies": (page) => choose(page, OLD_NAME),
+  "incomplete copies": async (page) => {
+    await choose(page, SIZE_GUIDE);
+    await approve(page).click();
+    await page.getByText(/^Trace of the run/).click();
+  },
+  "nothing to purge": (page) => choose(page, CHECK, /No purge needed/),
+  question: (page) => choose(page, SOME_PRICE, /Which product/),
 };
 
 for (const viewport of SIZES) {
@@ -75,6 +88,16 @@ for (const viewport of SIZES) {
           await expectVisible(approve(page));
           await expectVisible(reject(page));
         }
+      }
+    });
+
+    test("the reason or the question of a run without a plan needs no scrolling", async ({
+      page,
+    }) => {
+      for (const { scenario, heading } of UNPLANNED) {
+        await choose(page, scenario, heading);
+        await expectVisible(outcome(page));
+        await expectVisible(panel(page).locator(".answer"));
       }
     });
 

@@ -2,9 +2,11 @@
 
 Demo of governed cache invalidation by tags over MCP. An agent proposes a plan, a deterministic policy validates it, a human approves it, and only then an idempotent executor purges three simulated cache layers (Redis, Varnish and Akamai style). The agent has no tool that can purge anything.
 
+When a request names a page, plain code inspects it first: it asks each cache layer, and both Varnish nodes behind their load balancer, and compares every copy with a fresh answer. The agent reads that report but cannot run the inspection ([ADR 0003](docs/adr/0003-inspect-before-the-agent-plans.md)). It can then propose a plan, answer that no purge is needed, or ask a question.
+
 **Live demo:** <https://cache-lab.alvarogonzalezalvarez.com>
 
-> **Status:** v1 is live, with a fake model. Its behaviour is specified in [`openspec/specs/`](openspec/specs/), and the approved proposals are in the [archive](openspec/changes/archive/).
+> **Status:** v1 is live, with a fake model. Its behaviour is specified in [`openspec/specs/`](openspec/specs/). Approved proposals are in [`openspec/changes/`](openspec/changes/), and in its [archive](openspec/changes/archive/) once they are finished.
 
 Everything is simulated, with synthetic data, and runs in the browser. Decisions are recorded in `docs/adr/`, and the rules for coding agents in [`AGENTS.md`](AGENTS.md).
 

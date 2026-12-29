@@ -5,7 +5,13 @@ import { createWorld } from "../../src/domain/world.ts";
 import { Session, type Run } from "../../src/ui/session.ts";
 import { outcome } from "../../src/ui/views.ts";
 
-const affected = (run: Run) => run.review.impact.map(({ keys, total }) => [keys.length, total]);
+/** The plan of a run that has one. */
+const planned = (run: Run) => {
+  if (run.outcome.kind !== "plan") throw new Error(`No plan: ${run.outcome.kind}`);
+  return run.outcome.review;
+};
+
+const affected = (run: Run) => planned(run).impact.map(({ keys, total }) => [keys.length, total]);
 
 /** The steps after the policy. A verification is named after what it follows. */
 const kinds = (run: Run) =>

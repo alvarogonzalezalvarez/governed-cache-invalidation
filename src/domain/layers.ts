@@ -1,4 +1,5 @@
-import type { Catalogue, CatalogueObject } from "./catalogue.ts";
+import { LIFETIMES, type CatalogueObject } from "./catalogue.ts";
+import { Clock } from "./clock.ts";
 
 /** Mandatory purge order: origin side first, so that an outer layer cannot re-cache stale content. */
 export const LAYER_ORDER = ["redis", "varnish", "akamai"] as const;
@@ -11,30 +12,60 @@ export interface CachedCopy {
   readonly tags: readonly string[];
 }
 
-export interface Layer {
+/** One stored copy, with what an operator could learn about it by asking for it. */
+export interface HeldCopy extends CachedCopy {
+  /** Unique among all the copies ever stored in the same world. */
+  readonly id: number;
+  readonly storedAt: number;
+}
+
+/** Something that keeps copies: a layer, or one node of Varnish. */
+export interface Store {
+  store(key: string, version: number, tags: readonly string[]): HeldCopy;
+  find(key: string): HeldCopy | undefined;
+}
+
+export interface Layer extends Store {
   readonly name: LayerName;
-  store(key: string, version: number, tags: readonly string[]): void;
   /** Keys that a purge of this tag would remove now. */
   keysForTag(tag: string): string[];
   purge(tag: string): void;
-  /** The copies that the layer can still serve, sorted by key. */
+  /** The objects that the layer can still serve, once each and sorted by key. */
   copies(): CachedCopy[];
+  /** Every copy in the layer. Only Varnish can hold two of the same object, one in each node. */
+  contents(): HeldCopy[];
 }
 
-const byKey = (a: CachedCopy, b: CachedCopy): number => a.key.localeCompare(b.key);
+const byKey = (a: CachedCopy, b: CachedCopy): number =>
+  a.key.localeCompare(b.key) || a.version - b.version;
+
+const plain = ({ key, version, tags }: CachedCopy): CachedCopy => ({ key, version, tags });
+
+interface Value {
+  readonly version: number;
+  readonly id: number;
+  readonly storedAt: number;
+}
 
 /** Redis style: a tag-to-keys index next to the values. A purge reads the set and deletes its keys. */
 export class RedisLayer implements Layer {
   readonly name = "redis";
-  readonly #values = new Map<string, number>();
+  readonly #clock: Clock;
+  readonly #values = new Map<string, Value>();
   readonly #index = new Map<string, Set<string>>();
 
-  store(key: string, version: number, tags: readonly string[]): void {
-    this.#values.set(key, version);
+  constructor(clock: Clock = new Clock()) {
+    this.#clock = clock;
+  }
+
+  store(key: string, version: number, tags: readonly string[]): HeldCopy {
+    const value = { version, id: this.#clock.nextId(), storedAt: this.#clock.now };
+    this.#values.set(key, value);
     for (const tag of tags) {
       const keys = this.#index.get(tag) ?? new Set<string>();
       this.#index.set(tag, keys.add(key));
     }
+    return { key, ...value, tags: this.#tagsOf(key) };
   }
 
   #tagsOf(key: string): string[] {
@@ -54,61 +85,137 @@ export class RedisLayer implements Layer {
     this.#index.delete(tag);
   }
 
-  copies(): CachedCopy[] {
+  find(key: string): HeldCopy | undefined {
+    const value = this.#values.get(key);
+    return value && { key, ...value, tags: this.#tagsOf(key) };
+  }
+
+  contents(): HeldCopy[] {
     return [...this.#values]
-      .map(([key, version]) => ({ key, version, tags: this.#tagsOf(key) }))
+      .map(([key, value]) => ({ key, ...value, tags: this.#tagsOf(key) }))
       .toSorted(byKey);
   }
+
+  copies(): CachedCopy[] {
+    return this.contents().map(plain);
+  }
 }
 
-interface VarnishObject {
-  readonly version: number;
+interface VarnishObject extends Value {
   readonly xkey: readonly string[];
-  readonly storedAt: number;
+  /** Position among the objects and bans of the node: objects of the same second have an order. */
+  readonly order: number;
 }
 
-/** Varnish style: a purge adds a ban, and objects stored before it are no longer served. */
-export class VarnishLayer implements Layer {
-  readonly name = "varnish";
+/** One Varnish node: a purge adds a ban, and objects stored before it are no longer served. */
+export class VarnishNode implements Store {
+  readonly #clock: Clock;
   readonly #objects = new Map<string, VarnishObject>();
   readonly #bans = new Map<string, number>();
-  #clock = 0;
+  #order = 0;
 
-  store(key: string, version: number, tags: readonly string[]): void {
-    this.#clock += 1;
-    this.#objects.set(key, { version, xkey: tags, storedAt: this.#clock });
+  constructor(clock: Clock) {
+    this.#clock = clock;
   }
 
-  #banned(object: VarnishObject): boolean {
-    return object.xkey.some((tag) => (this.#bans.get(tag) ?? 0) > object.storedAt);
-  }
-
-  keysForTag(tag: string): string[] {
-    return this.copies()
-      .filter(({ key }) => this.#objects.get(key)?.xkey.includes(tag))
-      .map(({ key }) => key);
+  store(key: string, version: number, tags: readonly string[]): HeldCopy {
+    this.#order += 1;
+    const value = { version, id: this.#clock.nextId(), storedAt: this.#clock.now };
+    this.#objects.set(key, { ...value, xkey: tags, order: this.#order });
+    return { key, ...value, tags: tags.toSorted() };
   }
 
   purge(tag: string): void {
-    this.#clock += 1;
-    this.#bans.set(tag, this.#clock);
+    this.#order += 1;
+    this.#bans.set(tag, this.#order);
+  }
+
+  #banned(object: VarnishObject): boolean {
+    return object.xkey.some((tag) => (this.#bans.get(tag) ?? 0) > object.order);
+  }
+
+  find(key: string): HeldCopy | undefined {
+    return this.contents().find((copy) => copy.key === key);
+  }
+
+  contents(): HeldCopy[] {
+    return [...this.#objects]
+      .filter(([, object]) => !this.#banned(object))
+      .map(([key, { version, id, storedAt, xkey }]) => ({
+        key,
+        version,
+        id,
+        storedAt,
+        tags: xkey.toSorted(),
+      }))
+      .toSorted(byKey);
+  }
+}
+
+export const NODES = [0, 1] as const;
+export type NodeIndex = (typeof NODES)[number];
+
+/** Decides which node gets the next request. */
+export type Balancer = () => NodeIndex;
+
+/** Varnish style: two nodes behind a load balancer, which count as one layer. */
+export class VarnishLayer implements Layer {
+  readonly name = "varnish";
+  readonly nodes: readonly [VarnishNode, VarnishNode];
+  readonly #balancer: Balancer;
+
+  constructor(clock: Clock = new Clock(), balancer: Balancer = () => 0) {
+    this.nodes = [new VarnishNode(clock), new VarnishNode(clock)];
+    this.#balancer = balancer;
+  }
+
+  /** The node that gets the next request. */
+  route(): VarnishNode {
+    return this.nodes[this.#balancer()];
+  }
+
+  store(key: string, version: number, tags: readonly string[]): HeldCopy {
+    return this.route().store(key, version, tags);
+  }
+
+  keysForTag(tag: string): string[] {
+    const tagged = this.contents().filter(({ tags }) => tags.includes(tag));
+    return [...new Set(tagged.map(({ key }) => key))];
+  }
+
+  purge(tag: string): void {
+    for (const node of this.nodes) node.purge(tag);
+  }
+
+  /** The oldest copy of an object, because one old copy is enough to serve old content. */
+  find(key: string): HeldCopy | undefined {
+    return this.contents().find((copy) => copy.key === key);
+  }
+
+  contents(): HeldCopy[] {
+    return this.nodes.flatMap((node) => node.contents()).toSorted(byKey);
   }
 
   copies(): CachedCopy[] {
-    return [...this.#objects]
-      .filter(([, object]) => !this.#banned(object))
-      .map(([key, { version, xkey }]) => ({ key, version, tags: xkey.toSorted() }))
-      .toSorted(byKey);
+    const all = this.contents();
+    return all.filter(({ key }, i) => key !== all[i - 1]?.key).map(plain);
   }
 }
 
 /** Akamai style: each edge object carries its cache tags, and a purge by tag removes those that match. */
 export class AkamaiLayer implements Layer {
   readonly name = "akamai";
-  readonly #edge = new Map<string, { version: number; cacheTags: ReadonlySet<string> }>();
+  readonly #clock: Clock;
+  readonly #edge = new Map<string, Value & { cacheTags: ReadonlySet<string> }>();
 
-  store(key: string, version: number, tags: readonly string[]): void {
-    this.#edge.set(key, { version, cacheTags: new Set(tags) });
+  constructor(clock: Clock = new Clock()) {
+    this.#clock = clock;
+  }
+
+  store(key: string, version: number, tags: readonly string[]): HeldCopy {
+    const value = { version, id: this.#clock.nextId(), storedAt: this.#clock.now };
+    this.#edge.set(key, { ...value, cacheTags: new Set(tags) });
+    return { key, ...value, tags: tags.toSorted() };
   }
 
   keysForTag(tag: string): string[] {
@@ -122,18 +229,42 @@ export class AkamaiLayer implements Layer {
     for (const key of this.keysForTag(tag)) this.#edge.delete(key);
   }
 
-  copies(): CachedCopy[] {
+  /** Forgets the copies that are past their time to live. Only the replay of the past needs it. */
+  expire(): void {
+    for (const [key, { storedAt }] of this.#edge) {
+      if (this.#clock.now - storedAt >= LIFETIMES.akamai) this.#edge.delete(key);
+    }
+  }
+
+  find(key: string): HeldCopy | undefined {
+    return this.contents().find((copy) => copy.key === key);
+  }
+
+  contents(): HeldCopy[] {
     return [...this.#edge]
-      .map(([key, { version, cacheTags }]) => ({ key, version, tags: [...cacheTags].toSorted() }))
+      .map(([key, { version, id, storedAt, cacheTags }]) => ({
+        key,
+        version,
+        id,
+        storedAt,
+        tags: [...cacheTags].toSorted(),
+      }))
       .toSorted(byKey);
+  }
+
+  copies(): CachedCopy[] {
+    return this.contents().map(plain);
   }
 }
 
-export type Layers = Readonly<Record<LayerName, Layer>>;
+export interface Layers extends Readonly<Record<LayerName, Layer>> {
+  readonly varnish: VarnishLayer;
+  readonly akamai: AkamaiLayer;
+}
 
 /** The layers without `store` and `purge`, for code that must only read them. */
 export type ReadonlyLayers = Readonly<
-  Record<LayerName, Pick<Layer, "name" | "keysForTag" | "copies">>
+  Record<LayerName, Pick<Layer, "name" | "keysForTag" | "copies" | "contents">>
 >;
 
 export interface TagDrift {
@@ -157,22 +288,20 @@ export function tagsIn(layer: LayerName, object: CatalogueObject): string[] {
   );
 }
 
-/** Three warm layers: each one holds the current version of every catalogue object. */
-export function createLayers(catalogue: Catalogue): Layers {
-  const layers: Layers = {
-    redis: new RedisLayer(),
-    varnish: new VarnishLayer(),
-    akamai: new AkamaiLayer(),
+/** Three empty layers. Varnish has its two nodes behind the given balancer. */
+export function createLayers(clock: Clock, balancer: Balancer): Layers {
+  return {
+    redis: new RedisLayer(clock),
+    varnish: new VarnishLayer(clock, balancer),
+    akamai: new AkamaiLayer(clock),
   };
-  for (const name of LAYER_ORDER) {
-    for (const object of catalogue.values()) {
-      layers[name].store(object.id, object.version, tagsIn(name, object));
-    }
-  }
-  return layers;
 }
 
-/** Identifies what the layers hold, so that an approval can tell whether they have changed. */
+/**
+ * Identifies what the layers hold, so that an approval can tell whether they have changed. It
+ * covers the copies of both Varnish nodes, but not which of the two holds a copy: a purge
+ * reaches both, so that makes no difference to a plan.
+ */
 export function fingerprint(layers: ReadonlyLayers): string {
-  return JSON.stringify(LAYER_ORDER.map((name) => layers[name].copies()));
+  return JSON.stringify(LAYER_ORDER.map((name) => layers[name].contents().map(plain)));
 }
