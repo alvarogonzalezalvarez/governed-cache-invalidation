@@ -1,6 +1,6 @@
 # Handoff: inspect-after-refill
 
-Pending: the author has not approved the proposal (G1) nor accepted ADR 0004.
+The author approved the proposal (G1) and accepted ADR 0004 on 2026-12-29.
 
 Suggested model for the implementation: Sonnet. Work on the branch `feat/inspect-after-refill`.
 
@@ -9,8 +9,7 @@ Suggested model for the implementation: Sonnet. Work on the branch `feat/inspect
 ```text
 Read AGENTS.md, ADR 0003, docs/adr/0004-inspect-again-after-the-refill.md and the OpenSpec
 change at openspec/changes/inspect-after-refill/ (proposal.md, design.md, specs/, tasks.md),
-then the current specs in openspec/specs/. Go on only if the proposal is approved (G1) and
-ADR 0004 is accepted.
+then the current specs in openspec/specs/. The proposal is approved (G1).
 
 Implement tasks.md in order, one section at a time, and tick a task only when its check
 passes. The non-goals are binding. Stop at task 2.3 and show the screenshots to the author.

@@ -40,11 +40,11 @@ None.
 - Recognising the same node in two inspections.
 - The live model, which is `plan-with-live-model`.
 
-## Assumptions that need the approval of the author (G1)
+## Assumptions approved by the author (G1, 2026-12-29)
 
 1. The second inspection is automatic, without a button.
 2. It runs before the last verification, so that the verification also covers the copy that it stores.
-3. ADR 0004 (proposed) amends one detail of ADR 0003, and the rest of that ADR stays in force.
+3. ADR 0004 amends one detail of ADR 0003, and the rest of that ADR stays in force.
 4. The first report is kept, collapsed, instead of being removed.
 5. This change goes before `plan-with-live-model`.
 

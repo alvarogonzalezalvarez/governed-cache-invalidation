@@ -1,6 +1,6 @@
 # Tasks: Inspect after the refill
 
-Each task names the check that proves it is done. Start only when the author has approved the proposal and accepted ADR 0004.
+Each task names the check that proves it is done. ADR 0004 is accepted.
 
 ## 1. Session and report
 
