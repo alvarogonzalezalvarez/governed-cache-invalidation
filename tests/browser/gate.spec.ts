@@ -71,7 +71,7 @@ test("under-purge is reported with its layer, and with its spread", async ({ pag
   await expectResult(page, ["Redis 2 2 55 1", "Varnish 3 3 55 1", "Akamai 3 3 55 1"]);
   await expect(panel(page).locator(".verdict")).toHaveText("The policy had accepted this plan.");
   await expect(page.getByTestId("refill")).toContainText(
-    "Redis kept an old copy of “Category listing: shoes”",
+    "Redis kept an old copy of “Category listing: shoes”, because its copy there lacks the tag product:103.",
   );
   await expect(page.getByTestId("refill")).toContainText(
     "Varnish and Akamai copied it back from Redis",
