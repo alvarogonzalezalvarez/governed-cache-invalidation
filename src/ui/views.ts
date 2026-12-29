@@ -1,6 +1,7 @@
 import { affectedObjects, type LayerImpact } from "../domain/blast-radius.ts";
 import type { Catalogue } from "../domain/catalogue.ts";
 import {
+  inWords,
   unequalCopies,
   type Compared,
   type InspectedCopy,
@@ -244,7 +245,7 @@ function resultView(run: Run, world: World) {
         ),
       ),
     ),
-    run.status === "completed" && refillView(run, world.catalogue),
+    run.status === "completed" && refillView(run, world),
     run.status === "partial-failure" &&
       h(
         "p",
@@ -261,16 +262,24 @@ function resultView(run: Run, world: World) {
 export function refillSentences(
   refilled: Refill,
   verified: StaleObjects,
-  catalogue: Catalogue,
+  { catalogue, layers: caches }: World,
+  planned: readonly string[],
 ): string[] {
   const stale = [...new Set(LAYER_ORDER.flatMap((layer) => verified[layer]))];
   const spread = stale.flatMap((key) => {
     const copies = spreadCopies(refilled, key);
     const from = copies[0]?.from;
     if (!from) return [];
-    const title = catalogue.get(key)?.title ?? key;
+    const { title = key, tags = [] } = catalogue.get(key) ?? {};
+    // The copy survived because it lacks the tags of the plan that the object should have.
+    const held = caches[from].copies().find((copy) => copy.key === key)?.tags ?? [];
+    const lacks = planned.filter((tag) => tags.includes(tag) && !held.includes(tag));
+    const why =
+      lacks.length > 0
+        ? `because its copy there lacks the ${lacks.length === 1 ? "tag" : "tags"} ${inWords(lacks)}`
+        : "which the plan did not reach there";
     const layers = names(copies.map(({ layer }) => layer));
-    return `${LAYER_NAMES[from]} kept an old copy of “${title}”, which the plan did not reach there. On the next visit, ${layers} copied it back from ${LAYER_NAMES[from]}. A tag missing in one cache is enough to undo the purge.`;
+    return `${LAYER_NAMES[from]} kept an old copy of “${title}”, ${why}. On the next visit, ${layers} copied it back from ${LAYER_NAMES[from]}. A tag missing in one cache is enough to undo the purge.`;
   });
   const missed = stale.length - spread.length;
   const other = spread.length > 0 ? "other " : "";
@@ -284,14 +293,14 @@ export function refillSentences(
   ];
 }
 
-function refillView(run: Run, catalogue: Catalogue) {
+function refillView(run: Run, world: World) {
   const refilled = steps(run, "refill").at(-1)?.stored;
   const verified = steps(run, "verification").at(-1)?.stale;
-  if (!refilled || !verified) return false;
+  if (!refilled || !verified || run.outcome.kind !== "plan") return false;
   return h(
     "p",
     { "data-testid": "refill" },
-    refillSentences(refilled, verified, catalogue).join(" "),
+    refillSentences(refilled, verified, world, run.outcome.review.plan.tags).join(" "),
   );
 }
 

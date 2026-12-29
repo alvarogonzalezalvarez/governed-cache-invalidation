@@ -9,7 +9,7 @@ async function completed(request: string, tag: string) {
   const run = await session.start(request);
   session.approve();
   expect(run.status).toBe("completed");
-  return { run, catalogue: session.world.catalogue };
+  return { run, world: session.world };
 }
 
 describe("the report in view", () => {
@@ -63,7 +63,7 @@ describe("title of the collapsed report", () => {
 const ALWAYS =
   "The next visits stored the purged objects again. Each visit reached one of the two Varnish nodes: the other stores its own copy when a request reaches it.";
 const SPREAD =
-  "Redis kept an old copy of “Category listing: shoes”, which the plan did not reach there. On the next visit, Varnish and Akamai copied it back from Redis. A tag missing in one cache is enough to undo the purge.";
+  "Redis kept an old copy of “Category listing: shoes”, because its copy there lacks the tag product:103. On the next visit, Varnish and Akamai copied it back from Redis. A tag missing in one cache is enough to undo the purge.";
 
 describe("sentences about the refill", () => {
   it.each([
@@ -82,10 +82,13 @@ describe("sentences about the refill", () => {
       [SPREAD, "The plan did not reach 28 other stale objects."],
     ],
   ])("say the truth with %s", async (_, request, tag, sentences) => {
-    const { run, catalogue } = await completed(request, tag);
+    const { run, world } = await completed(request, tag);
     const refill = run.trace.find((step) => step.kind === "refill");
     const last = run.trace.at(-1);
     if (!refill || last?.kind !== "verification") throw new Error("The run did not refill.");
-    expect(refillSentences(refill.stored, last.stale, catalogue)).toEqual([ALWAYS, ...sentences]);
+    expect(refillSentences(refill.stored, last.stale, world, [tag])).toEqual([
+      ALWAYS,
+      ...sentences,
+    ]);
   });
 });
