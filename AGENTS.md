@@ -42,10 +42,10 @@ Never weaken, skip or delete a test, lint rule or spec scenario to get a passing
 - Never bypass hooks or rewrite published history.
 
 ## Structure
-- `src/domain/`: catalogue, layers, policy, executor, verification and trace. Plain TypeScript.
-- `src/mcp/`: MCP server with the read and plan tools.
+- `src/domain/`: catalogue, layers, inspector, policy, executor, verification and trace. Plain TypeScript. The inspector only sees the answers to its requests, never the layers.
+- `src/mcp/`: MCP server with the read and plan tools: `inspect_tag`, `estimate_blast_radius`, `plan_invalidation` and `read_inspection`, which returns a finished report and never starts an inspection.
 - `src/agent/`: the planner behind an interface; it only receives an MCP client.
-- `src/ui/`: the approval interface, the only caller of the executor.
+- `src/ui/`: the session, which runs the inspection before the agent plans, and the approval interface. The only caller of the executor.
 - `tests/unit/`, `tests/contract/`, `tests/evals/`, `tests/browser/`.
 
 ## Commands
