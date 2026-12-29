@@ -222,9 +222,9 @@ describe("limits", () => {
     ["size-guide-114", "/es/product/114"],
     ["check-120", "/es/product/120"],
   ])("say that the node numbers belong to one report: %s", (id, url) => {
-    expect(scenario(id, url).limits.join(" ")).toContain(
-      "These numbers cannot be compared with those of another inspection",
-    );
+    const limits = scenario(id, url).limits.join(" ");
+    expect(limits).toContain("numbered in the order in which they answered");
+    expect(limits).toContain("These numbers cannot be compared with those of another inspection");
   });
 });
 

@@ -124,6 +124,16 @@ describe("inspection after the refill", () => {
     expect(inspections(unplanned)).toHaveLength(1);
   });
 
+  it("does not run when the retry finds that the caches have changed", async () => {
+    const session = new Session();
+    const run = await session.start("old-name-108");
+    session.approve("varnish");
+    session.world.layers.akamai.purge("category:hats");
+    session.retry();
+    expect(run.status).toBe("outdated");
+    expect(inspections(run)).toHaveLength(1);
+  });
+
   it("stays out of reach of the agent", async () => {
     const fake = createFakePlanner();
     let kept: Client | undefined;
