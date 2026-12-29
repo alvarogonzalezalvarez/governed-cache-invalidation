@@ -14,6 +14,7 @@ Each task names the check that proves it is done. Tasks marked **Author** need t
 - [ ] 2.1 Write the planner that joins the proxy and the MCP client, with the three endings (D2). Check: session tests with scripted answers for each ending and each reason to fail, and a contract test that the tool definitions match the MCP server.
 - [ ] 2.2 Write the Anthropic adapter and the instructions. Read the current documentation of the provider first. Check: tests on recorded shapes for tool use, refusal, output limit, schema failure and provider error; none calls the network.
 - [ ] 2.3 Import rules: `src/agent/` cannot import `src/worker/`, and nothing in the browser can import a provider adapter. Check: `pnpm check:lint` fails on a temporary import of each kind.
+- [ ] 2.4 Verify an answer that no purge is needed (D9). Check: session tests with a planner that gives that answer for `price-101` and for `check-120`, a contract test that no tool returns the verification, and a browser test, with the scripted adapter, of the answer shown as wrong.
 
 ## 3. Interface
 
