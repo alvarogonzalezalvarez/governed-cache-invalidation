@@ -24,7 +24,8 @@ Read AGENTS.md, ADR 0002, ADR 0005 and the OpenSpec change at
 openspec/changes/plan-with-live-model/. Review the diff of the branch against main,
 requirement by requirement and scenario by scenario. Look first for ways to spend more than
 the cap, to use the proxy as a general chat, to make it reveal or log the key or the text of
-a visitor, and to reach the executor without a human. Then report mismatches, scenarios without a test, scope beyond the non-goals, and any
-test, threshold or lint rule that was weakened. Do not edit anything, and do not call the
-provider. Order the findings by severity.
+a visitor, and to reach the executor without a human. Then report
+mismatches, scenarios without a test, scope beyond the non-goals, and any test, threshold or
+lint rule that was weakened. Do not edit anything, and do not call the provider. Order the
+findings by severity.
 ```
