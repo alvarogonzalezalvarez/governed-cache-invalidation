@@ -4,7 +4,7 @@
 
 `panelView` builds the conclusions and the full reports apart: `conclusionView` goes before the plan and `inspectionView` after the definitions. `refillSentences` already works out why an old copy survived, for the paragraph below the table.
 
-A throwaway prototype on a copy of the current code, served with `vite preview` and not with the Workers runtime, gave the measures below.
+A throwaway prototype on a copy of the current code, served with `vite preview` and not with the Workers runtime, gave the measures below. The buttons of products 108 and 114 in D6 are measured on the build, 6 px lower than in the prototype.
 
 ## Goals / Non-Goals
 
@@ -44,6 +44,8 @@ A report about an unknown URL has no detail, so it has no control.
 
 One pure function receives the refill, the key, the world and the tags of the plan, and returns where the old copy came from and which tags it lacks, or nothing. The paragraph about the refill and the summary both use it, so they cannot disagree. It is the calculation that `refillSentences` has today, moved.
 
+The author accepted one added condition on 2026-12-30: there is a cause only if the copy that spread was old. One Varnish node can give a fresh copy while the other keeps an old one, and then the refill is not why the object is stale. No scenario of the page reaches this, and a unit test does. In such a run the summary says that the refill spread no other object only when that is true.
+
 | What the run shows | Summary of a stale object |
 |---|---|
 | Spread, and the source lacks tags of the plan that the object should have | "...because the refill spread its old copy from Redis, which lacks the tag `product:103`" |
@@ -64,7 +66,7 @@ One list, in this order: Blast radius, Protected, Node, Fresh answer, Refill. No
 
 | | 1280×800 | 390×844 |
 |---|---|---|
-| Bottom of the decision buttons, product 108 and 114 | 603 px | 678 px |
+| Bottom of the decision buttons, product 108 and 114 | 609 px | 684 px |
 | Bottom of the decision buttons, product 101 | 511 px | 533 px |
 | Bottom of the decision buttons, product 103 | 535 px | 542 px |
 | Lines of the summary, product 108 after approving | 1 | 2 |
