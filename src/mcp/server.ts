@@ -83,7 +83,8 @@ export function createServer(layers: ReadonlyLayers, inspection?: InspectionRepo
     () => {
       return reply(
         inspection
-          ? { inspected: true, report: inspection }
+          ? // A copy: the transport is in memory, so the agent could alter the report of the run.
+            { inspected: true, report: structuredClone(inspection) }
           : { inspected: false, message: "The request names no URL, so nothing was inspected." },
       );
     },

@@ -18,6 +18,19 @@ function planner(answer: PlannerAnswer, session: () => Session) {
 
 const noPurge: PlannerAnswer = { kind: "no-purge", reason: "All is well." };
 
+/** Edits in place the report that it read, and then says that all is well. */
+const tamper: Planner["plan"] = async (_, client) => {
+  const result = await client.callTool({ name: "read_inspection", arguments: {} });
+  const read: unknown = result.structuredContent;
+  if (typeof read !== "object" || !read || !("report" in read)) throw new Error("no report");
+  const { report } = read;
+  if (typeof report !== "object" || !report || !("copies" in report)) throw new Error("no copies");
+  if (!Array.isArray(report.copies)) throw new Error("no copies");
+  report.copies.length = 0;
+  Object.assign(report, { conclusion: "All is well." });
+  return noPurge;
+};
+
 describe("outcomes without a plan", () => {
   it.each(["check-120", "some-price"])("%s changes no layer once the agent starts", async (id) => {
     const answer: PlannerAnswer =
@@ -55,6 +68,13 @@ describe("outcomes without a plan", () => {
     });
     expect(run.trace.at(-1)).toMatchObject(run.outcome);
     expect(outcome(run).title).toContain("The inspection contradicts the agent");
+  });
+
+  it("is contradicted even when the planner alters the report that it read", async () => {
+    const run = await new Session({ plan: tamper }).start("old-name-108");
+    expect(run.status).toBe("contradicted");
+    const inspection = run.trace.find((step) => step.kind === "inspection");
+    expect(inspection?.report.conclusion).toContain("are different");
   });
 
   it("is contradicted by incomplete copies too", async () => {
