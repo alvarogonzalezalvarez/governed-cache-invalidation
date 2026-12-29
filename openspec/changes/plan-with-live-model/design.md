@@ -77,6 +77,16 @@ The author writes or reviews the 24 references before the first live run. The in
 
 `evals/ready.json` names the passing report and the hash of the model id, instructions and tool definitions. A test recomputes the hash and the thresholds from that report. The file does not turn anything on: the author does that with the kill switch.
 
+### D9. Verifying "no purge needed"
+
+The inspection can only contradict an answer about the URL that it inspected. A request such as "The Spanish price of product 101 has changed" names none, so today a wrong "no purge needed" would be shown as a success. The fake never gives that answer; a real model can.
+
+After a `no-purge` answer, the session runs the verification that already follows a purge (`findStale`) and records it in the trace. It runs for both planners. It reads the versions of the catalogue, which only the simulation knows, so it runs after the client of the agent is closed and no tool returns it. A question is not verified, because it claims nothing about the caches.
+
+Alternative: refuse "no purge needed" when the text announces a change. Rejected because code would have to interpret the text of the visitor, and because a change does not always need a purge.
+
+The trace of `check-120` gains a verification, so the steps expected for it in `tests/evals/scenarios.test.ts` and `tests/browser/inspection.spec.ts` change. No other existing assertion may change for this decision.
+
 ## Risks / Trade-offs
 
 - **One visitor can spend the budget of the day.** → The loss is at most 0.50 US dollars and the fake still works. [Cloudflare advises against limiting by IP](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), and accounts are out of scope. Revisit if it happens.
