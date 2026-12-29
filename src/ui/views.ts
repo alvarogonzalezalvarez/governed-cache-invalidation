@@ -10,6 +10,7 @@ import { LAYER_ORDER, type LayerName, type Layers } from "../domain/layers.ts";
 import { DEFAULT_POLICY, type Verdict } from "../domain/policy.ts";
 import type { Refill } from "../domain/refill.ts";
 import type { Review } from "../domain/review.ts";
+import { spreadCopies } from "../domain/stale-object.ts";
 import type { TraceStep } from "../domain/trace.ts";
 import type { StaleObjects } from "../domain/verification.ts";
 import type { World } from "../domain/world.ts";
@@ -261,13 +262,10 @@ export function refillSentences(
   catalogue: Catalogue,
 ): string[] {
   const stale = [...new Set(LAYER_ORDER.flatMap((layer) => verified[layer]))];
-  const stored = LAYER_ORDER.flatMap((layer) =>
-    refilled[layer].map((copy) => ({ ...copy, layer })),
-  );
   const spread = stale.flatMap((key) => {
-    const copies = stored.filter((copy) => copy.key === key && copy.from !== "shop");
+    const copies = spreadCopies(refilled, key);
     const from = copies[0]?.from;
-    if (!from || from === "shop") return [];
+    if (!from) return [];
     const title = catalogue.get(key)?.title ?? key;
     const layers = names(copies.map(({ layer }) => layer));
     return `${LAYER_NAMES[from]} kept an old copy of “${title}”, which the plan did not reach there. On the next visit, ${layers} copied it back from ${LAYER_NAMES[from]}. A tag missing in one cache is enough to undo the purge.`;

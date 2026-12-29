@@ -4,10 +4,10 @@ Each task names the check that proves it is done. The proposal is approved (G1) 
 
 ## 1. Rule and session
 
-- [ ] 1.1 Write the function that chooses the stale object (D2), and use its definition of a spread object in the sentences about the refill. Check: unit tests for nothing stale, one spread, several spread, several stale and none spread, and the same choice when the input lists come in another order; the existing tests of the sentences pass unchanged.
-- [ ] 1.2 Inspect the URLs of D1 after the refill. Check: a session test per scenario of "Inspection after the refill" and "Inspection of a stale object", with injected planners where the scenario names one and with a content change before the approval for "Another object changes while the plan waits", and a test of "Second inspection in the trace" with one and with two inspections.
-- [ ] 1.3 Update the steps of the eval of D7. Check: `pnpm test` passes, the metrics of that eval are the same, and no other existing assertion changed.
-- [ ] 1.4 Update the README and the line of `AGENTS.md` about the session, which mention only the page of the request. Check: both give the rule, and the README links ADR 0005.
+- [x] 1.1 Write the function that chooses the stale object (D2), and use its definition of a spread object in the sentences about the refill. Check: unit tests for nothing stale, one spread, several spread, several stale and none spread, and the same choice when the input lists come in another order; the existing tests of the sentences pass unchanged.
+- [x] 1.2 Inspect the URLs of D1 after the refill. Check: a session test per scenario of "Inspection after the refill" and "Inspection of a stale object", with injected planners where the scenario names one and with a content change before the approval for "Another object changes while the plan waits", and a test of "Second inspection in the trace" with one and with two inspections.
+- [x] 1.3 Update the steps of the eval of D7. Check: `pnpm test` passes, the metrics of that eval are the same, and no other existing assertion changed.
+- [x] 1.4 Update the README and the line of `AGENTS.md` about the session, which mention only the page of the request. Check: both give the rule, and the README links ADR 0005.
 
 ## 2. Reports on the page
 

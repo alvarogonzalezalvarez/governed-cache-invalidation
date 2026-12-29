@@ -76,7 +76,8 @@ const SCENARIOS: readonly Scenario[] = [
     rules: [],
     staleIn: ["redis"],
     metrics: { precision: 1, unnecessary: 0, stale: 1, staleAfterRefill: 3 },
-    steps: executed,
+    // The stale listing is inspected too.
+    steps: [...planned, "approval", ...attempt, "refill", "inspection", "verification"],
   },
   {
     name: "partial failure recovered",
