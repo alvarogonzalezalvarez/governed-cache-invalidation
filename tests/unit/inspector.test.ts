@@ -216,6 +216,16 @@ describe("limits", () => {
     const { limits } = inspect(createWorld(), url);
     expect(limits.join(" ")).toContain("Other edge servers may hold something else");
   });
+
+  it.each([
+    ["old-name-108", "/es/product/108"],
+    ["size-guide-114", "/es/product/114"],
+    ["check-120", "/es/product/120"],
+  ])("say that the node numbers belong to one report: %s", (id, url) => {
+    const limits = scenario(id, url).limits.join(" ");
+    expect(limits).toContain("numbered in the order in which they answered");
+    expect(limits).toContain("These numbers cannot be compared with those of another inspection");
+  });
 });
 
 /** Places with an old version, with the ids of the layers instead of the numbers of the nodes. */

@@ -9,7 +9,7 @@ When a run has a second inspection, the panel SHALL show its conclusion and its 
 #### Scenario: After approving
 
 - **WHEN** the plan for product 108 is approved and completes
-- **THEN** the conclusion in view says that every copy found equals the fresh answer, and no text outside the collapsed report says that a copy is different or that a purge did not reach a node
+- **THEN** the conclusion in view says that every copy found equals the fresh answer, and no text outside the collapsed report and the trace says that a copy is different or that a purge did not reach a node
 
 #### Scenario: Purge that does not cure
 

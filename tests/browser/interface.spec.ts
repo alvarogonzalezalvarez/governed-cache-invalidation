@@ -61,6 +61,11 @@ const STATES: Readonly<Record<string, (page: Page) => Promise<void>>> = {
     await approve(page).click();
     await page.getByText(/^Trace of the run/).click();
   },
+  "cured copies, with the first report open": async (page) => {
+    await choose(page, OLD_NAME);
+    await approve(page).click();
+    await page.getByText("Inspection before the purge").click();
+  },
   "nothing to purge": (page) => choose(page, CHECK, /No purge needed/),
   question: (page) => choose(page, SOME_PRICE, /Which product/),
 };
@@ -112,6 +117,24 @@ for (const viewport of SIZES) {
     });
   });
 }
+
+test("the first view says that the copies are fresh, not that the caches are full", async ({
+  page,
+}) => {
+  await expect(outcome(page)).toHaveText("Every cached copy is fresh");
+  await expect(panel(page)).not.toContainText(/full/i);
+});
+
+test("a correct plan ends fresh, with one node still to fill", async ({ page }) => {
+  await choose(page, PRICE);
+  await approve(page).click();
+  const refill = page.getByTestId("refill");
+  await expect(refill).toContainText("Every copy is fresh again.");
+  await expect(refill).toContainText(
+    "Each visit reached one of the two Varnish nodes: the other stores its own copy when a request reaches it.",
+  );
+  await expect(panel(page)).not.toContainText(/full/i);
+});
 
 test("a plan over the blast radius shows all that it attempted", async ({ page }) => {
   await choose(page, VAT);

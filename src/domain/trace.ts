@@ -12,7 +12,11 @@ export type TraceStep =
       readonly text: string;
       readonly changed: readonly string[];
     }
-  | { readonly kind: "inspection"; readonly report: InspectionReport }
+  | {
+      readonly kind: "inspection";
+      readonly moment: "before-plan" | "after-refill";
+      readonly report: InspectionReport;
+    }
   | {
       readonly kind: "mcp-call";
       readonly tool: string;

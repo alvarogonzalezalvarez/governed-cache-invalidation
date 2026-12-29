@@ -214,5 +214,6 @@ function limits(nodesSeen: number): string[] {
   return [
     "The state of the CDN is that of the one edge server that answered. Other edge servers may hold something else.",
     ...(nodesSeen < NODES_BEHIND_BALANCER ? [unseen(nodesSeen)] : []),
+    "The Varnish nodes are numbered in the order in which they answered. These numbers cannot be compared with those of another inspection, where the same number may be the other node.",
   ];
 }

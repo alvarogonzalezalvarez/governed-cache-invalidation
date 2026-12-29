@@ -287,6 +287,10 @@ code {
   border-top: 1px solid var(--line);
   padding-top: 1rem;
 }
+.previous .inspection {
+  border-top: 0;
+  padding-top: 0.5rem;
+}
 .inspection h4,
 .inspection dl {
   margin-top: 0.4rem;

@@ -1,10 +1,17 @@
 import { affectedObjects, type LayerImpact } from "../domain/blast-radius.ts";
 import type { Catalogue } from "../domain/catalogue.ts";
-import type { Compared, InspectedCopy, InspectionReport } from "../domain/inspection.ts";
+import type {
+  Compared,
+  InspectedCopy,
+  InspectionReport,
+  KnownReport,
+} from "../domain/inspection.ts";
 import { LAYER_ORDER, type LayerName, type Layers } from "../domain/layers.ts";
 import { DEFAULT_POLICY, type Verdict } from "../domain/policy.ts";
+import type { Refill } from "../domain/refill.ts";
 import type { Review } from "../domain/review.ts";
 import type { TraceStep } from "../domain/trace.ts";
+import type { StaleObjects } from "../domain/verification.ts";
 import type { World } from "../domain/world.ts";
 import { button, h } from "./dom.ts";
 import type { Run, RunOutcome } from "./session.ts";
@@ -244,13 +251,20 @@ function resultView(run: Run, world: World) {
   ].filter((view) => view !== false);
 }
 
-/** Explains the refill, and where a stale copy came from if one spread. */
-function refillView(run: Run, catalogue: Catalogue) {
-  const stale = new Set(results(run).flatMap((result) => result.stale));
-  const stored = steps(run, "refill").flatMap((step) =>
-    LAYER_ORDER.flatMap((layer) => step.stored[layer].map((copy) => ({ ...copy, layer }))),
+/**
+ * What the refill left, in sentences that do not exclude each other: an old copy may have spread
+ * while the plan did not reach others.
+ */
+export function refillSentences(
+  refilled: Refill,
+  verified: StaleObjects,
+  catalogue: Catalogue,
+): string[] {
+  const stale = [...new Set(LAYER_ORDER.flatMap((layer) => verified[layer]))];
+  const stored = LAYER_ORDER.flatMap((layer) =>
+    refilled[layer].map((copy) => ({ ...copy, layer })),
   );
-  const spread = [...stale].flatMap((key) => {
+  const spread = stale.flatMap((key) => {
     const copies = stored.filter((copy) => copy.key === key && copy.from !== "shop");
     const from = copies[0]?.from;
     if (!from || from === "shop") return [];
@@ -258,12 +272,26 @@ function refillView(run: Run, catalogue: Catalogue) {
     const layers = names(copies.map(({ layer }) => layer));
     return `${LAYER_NAMES[from]} kept an old copy of “${title}”, which the plan did not reach there. On the next visit, ${layers} copied it back from ${LAYER_NAMES[from]}. A tag missing in one cache is enough to undo the purge.`;
   });
+  const missed = stale.length - spread.length;
+  const other = spread.length > 0 ? "other " : "";
+  return [
+    "The next visits stored the purged objects again. Each visit reached one of the two Varnish nodes: the other stores its own copy when a request reaches it.",
+    ...spread,
+    ...(missed > 0
+      ? [`The plan did not reach ${missed} ${other}stale ${missed === 1 ? "object" : "objects"}.`]
+      : []),
+    ...(stale.length === 0 ? ["Every copy is fresh again."] : []),
+  ];
+}
+
+function refillView(run: Run, catalogue: Catalogue) {
+  const refilled = steps(run, "refill").at(-1)?.stored;
+  const verified = steps(run, "verification").at(-1)?.stale;
+  if (!refilled || !verified) return false;
   return h(
     "p",
     { "data-testid": "refill" },
-    spread.length > 0
-      ? spread.join(" ")
-      : "The next visits brought the purged objects back from the shop, so every cache is full and fresh again.",
+    refillSentences(refilled, verified, catalogue).join(" "),
   );
 }
 
@@ -336,20 +364,33 @@ function copyView(copy: InspectedCopy) {
   );
 }
 
-/** The diagnosis in full. Its conclusion is shown apart, before the plan. */
-function inspectionView(report: InspectionReport, before: string | undefined) {
-  if (!report.known) return [];
+/** The copies, the footprint and the limits of a report, and what led to the state it found. */
+function reportBody(report: KnownReport, before: string | undefined) {
+  return [
+    before !== undefined && h("p", {}, h("strong", {}, "Before this run: "), before),
+    h("ul", { class: "copies" }, report.copies.map(copyView)),
+    h("h4", {}, "What the inspection changed"),
+    ...report.footprint.map((line) => h("p", {}, line)),
+    h("h4", {}, "What it cannot know"),
+    ...report.limits.map((line) => h("p", { class: "limits" }, line)),
+  ];
+}
+
+/** The current diagnosis in full. Its conclusion is shown apart, before the plan. */
+function inspectionView({ current, previous }: Inspections, before: string | undefined) {
+  if (!current.known) return [];
   return [
     h(
       "section",
       { class: "inspection", "aria-labelledby": "inspection" },
-      h("h3", { id: "inspection" }, "Inspection of ", code(report.url)),
-      before !== undefined && h("p", {}, h("strong", {}, "Before this run: "), before),
-      h("ul", { class: "copies" }, report.copies.map(copyView)),
-      h("h4", {}, "What the inspection changed"),
-      report.footprint.map((line) => h("p", {}, line)),
-      h("h4", {}, "What it cannot know"),
-      report.limits.map((line) => h("p", { class: "limits" }, line)),
+      h(
+        "h3",
+        { id: "inspection" },
+        "Inspection of ",
+        code(current.url),
+        previous && " after the purge",
+      ),
+      reportBody(current, previous ? undefined : before),
       h(
         "dl",
         {},
@@ -363,11 +404,51 @@ function inspectionView(report: InspectionReport, before: string | undefined) {
         h("dd", {}, "What the shop itself answers now, without any cache in between."),
       ),
     ),
+    ...(previous?.known ? [previousView(previous, before)] : []),
   ];
 }
 
-const inspectionOf = (run: Run): InspectionReport | undefined =>
-  steps(run, "inspection")[0]?.report;
+/** The report made before the plan, once there is a newer one. That one defines the terms. */
+function previousView(report: KnownReport, before: string | undefined) {
+  return h(
+    "details",
+    { class: "previous" },
+    h("summary", {}, "Inspection before the purge"),
+    h("div", { class: "inspection" }, h("p", {}, report.conclusion), reportBody(report, before)),
+  );
+}
+
+interface Inspections {
+  /** The one that describes the caches as they are now. */
+  readonly current: InspectionReport;
+  /** The one made before the plan, when a purge has made it old. */
+  readonly previous?: InspectionReport;
+}
+
+/** Which report goes first. Whether the purge cured the page makes no difference. */
+export function inspectionsOf(run: Run): Inspections | undefined {
+  const report = (wanted: "before-plan" | "after-refill") =>
+    steps(run, "inspection").find(({ moment }) => moment === wanted)?.report;
+  const [first, second] = [report("before-plan"), report("after-refill")];
+  if (!first) return undefined;
+  return second ? { current: second, previous: first } : { current: first };
+}
+
+function conclusionView({ current, previous }: Inspections) {
+  const title = previous ? "Inspection after the purge: " : "Inspection before planning: ";
+  return [
+    h("p", { class: "conclusion" }, h("strong", {}, title), current.conclusion),
+    ...(previous
+      ? [
+          h(
+            "p",
+            { class: "scope" },
+            "The inspection covers this URL only. The verification covers every object in the caches.",
+          ),
+        ]
+      : []),
+  ];
+}
 
 function traceDetails(run: Run) {
   return h(
@@ -380,18 +461,9 @@ function traceDetails(run: Run) {
 
 /** Everything under the heading of the panel. */
 export function panelView(run: Run, world: World, actions: Actions) {
-  const report = inspectionOf(run);
-  const conclusion = report
-    ? [
-        h(
-          "p",
-          { class: "conclusion" },
-          h("strong", {}, "Inspection before planning: "),
-          report.conclusion,
-        ),
-      ]
-    : [];
-  const full = report ? inspectionView(report, run.before) : [];
+  const inspections = inspectionsOf(run);
+  const conclusion = inspections ? conclusionView(inspections) : [];
+  const full = inspections ? inspectionView(inspections, run.before) : [];
   return run.outcome.kind === "plan"
     ? planView(run, run.outcome.review, world, actions, { conclusion, full })
     : [...answerView(run.outcome), ...conclusion, ...full, traceDetails(run)];
@@ -505,7 +577,12 @@ function describeStep(step: TraceStep): [title: string, detail: string] {
     case "request":
       return ["Request", `${step.text} Content changed: ${list(step.changed)}.`];
     case "inspection":
-      return ["Inspection", `${step.report.url}. ${inspectionDetail(step.report)}`];
+      return [
+        step.moment === "before-plan"
+          ? "Inspection before the plan"
+          : "Inspection after the refill",
+        `${step.report.url}. ${inspectionDetail(step.report)}`,
+      ];
     case "no-purge":
       return [
         "No purge needed",

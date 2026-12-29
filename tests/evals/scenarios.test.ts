@@ -24,8 +24,18 @@ const attempt = ["execution", "verification"] as const;
 const refilled = ["refill", "verification"] as const;
 const executed = [...planned, "approval", ...attempt, ...refilled] as const;
 
-/** With an inspection, which the agent reads with one more call. */
-const inspected = ["request", "inspection", "mcp-call", ...executed.slice(1)] as const;
+/** With an inspection, which the agent reads with one more call, and another after the refill. */
+const inspected = [
+  "request",
+  "inspection",
+  "mcp-call",
+  ...planned.slice(1),
+  "approval",
+  ...attempt,
+  "refill",
+  "inspection",
+  "verification",
+] as const;
 
 const SCENARIOS: readonly Scenario[] = [
   {
