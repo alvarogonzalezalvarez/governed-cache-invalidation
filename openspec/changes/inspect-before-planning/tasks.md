@@ -4,14 +4,14 @@ Each task names the check that proves it is done. ADR 0003 is accepted.
 
 ## 1. Two nodes, bodies and time
 
-- [ ] 1.1 Give Varnish two nodes behind a seeded balancer (D3). Check: unit tests for a purge that reaches both nodes, an object stale in one, and a fingerprint that changes with either; the existing unit tests and evals pass unchanged.
-- [ ] 1.2 Give each object a URL and named fields, and each copy an age and an id (D2, D4). Check: unit tests for the URL mapping in both directions, a changed field and an added field.
-- [ ] 1.3 Replay past events on a fresh world (D5). Check: a unit test per prepared scenario asserts what each layer and node holds.
+- [x] 1.1 Give Varnish two nodes behind a seeded balancer (D3). Check: unit tests for a purge that reaches both nodes, an object stale in one, and a fingerprint that changes with either; the existing unit tests and evals pass unchanged.
+- [x] 1.2 Give each object a URL and named fields, and each copy an age and an id (D2, D4). Check: unit tests for the URL mapping in both directions, a changed field and an added field.
+- [x] 1.3 Replay past events on a fresh world (D5). Check: a unit test per prepared scenario asserts what each layer and node holds.
 
 ## 2. Inspector
 
-- [ ] 2.1 Write the inspector behind its narrow interface, with the import rules of D1. Check: a unit test per scenario of `cache-inspection`, and `pnpm check:lint` fails on a temporary import of the inspector from `src/mcp/` and from `src/agent/`.
-- [ ] 2.2 Check the report against the truth. Check: for every object of the shop, in each starting state that names a URL, the copies that the report calls different or incomplete are those with an old version.
+- [x] 2.1 Write the inspector behind its narrow interface, with the import rules of D1. Check: a unit test per scenario of `cache-inspection`, and `pnpm check:lint` fails on a temporary import of the inspector from `src/mcp/` and from `src/agent/`.
+- [x] 2.2 Check the report against the truth. Check: for every object of the shop, in each starting state that names a URL, the copies that the report calls different or incomplete are those with an old version.
 
 ## 3. Planner and MCP
 
