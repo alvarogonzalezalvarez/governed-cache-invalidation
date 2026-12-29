@@ -14,6 +14,7 @@ import {
   panel,
   PRICE,
   reject,
+  RENAME,
   retry,
   SIZE_GUIDE,
   SIZES,
@@ -128,6 +129,7 @@ test("the keyboard reaches the outcome of a run without a plan", async ({ page }
 
 const conclusion = (page: Page) => panel(page).locator(".conclusion");
 const summary = (page: Page) => panel(page).getByText("Inspection before the purge");
+const chosen = (page: Page) => panel(page).locator(".chosen");
 const previous = (page: Page) => panel(page).locator("details.previous");
 
 /** Nothing in the page has the id of another element, and each term is defined once. */
@@ -196,6 +198,49 @@ for (const viewport of SIZES) {
       });
     }
 
+    test("a stale object that the request does not name is explained", async ({ page }) => {
+      await choose(page, RENAME);
+      await expect(inspection(page)).toHaveCount(0);
+      await approve(page).click();
+      await expect(outcome(page)).toHaveText(
+        "Purged, but verification found 1 object still stale.",
+      );
+      await expectVisible(outcome(page));
+      await expect(conclusion(page)).toHaveText(
+        /^Inspection of \/es\/category\/shoes after the purge: .* are different/,
+      );
+      await expectVisible(conclusion(page));
+      await expect(chosen(page)).toHaveText(
+        "This object was inspected because the refill spread its old copy. No other stale object remains.",
+      );
+      await expect(panel(page)).toContainText("The inspection covers this URL only.");
+      await expect(inspection(page).getByRole("heading", { level: 3 })).toHaveText(
+        "Inspection of /es/category/shoes after the purge",
+      );
+      await expect(copies(page).filter({ hasText: "Different: " })).toHaveCount(4);
+      const tags = (layer: string) => copies(page).filter({ hasText: layer }).locator(".tags");
+      await expect(tags("Akamai")).toContainText("product:103");
+      await expect(tags("Redis")).toContainText("product:102");
+      await expect(tags("Redis")).not.toContainText("product:103");
+      await expect(previous(page)).toHaveCount(0);
+      await expectUnique(page);
+    });
+
+    test("nothing else is inspected when nothing is stale", async ({ page }) => {
+      for (const [scenario, reports] of [
+        [PRICE, 0],
+        [OLD_NAME, 1],
+      ] as const) {
+        await choose(page, scenario);
+        await approve(page).click();
+        await expect(outcome(page)).toHaveText("Purged and verified: no stale objects.");
+        await expectVisible(outcome(page));
+        await expect(inspection(page)).toHaveCount(reports);
+        await expect(conclusion(page)).toHaveCount(reports);
+        await expect(chosen(page)).toHaveCount(0);
+      }
+    });
+
     test("a partial failure keeps the first inspection until the retry", async ({ page }) => {
       await failNext(page, "varnish");
       await choose(page, OLD_NAME);
@@ -209,6 +254,19 @@ for (const viewport of SIZES) {
     });
   });
 }
+
+test("the title of the collapsed report counts the copies that did not match", async ({ page }) => {
+  for (const [scenario, count] of [
+    [OLD_NAME, "2 of 4"],
+    [SIZE_GUIDE, "3 of 3"],
+  ] as const) {
+    await choose(page, scenario);
+    await approve(page).click();
+    await expect(previous(page).locator("summary")).toHaveText(
+      `Inspection before the purge: ${count} cached copies did not match the shop`,
+    );
+  }
+});
 
 test("the trace tells the two inspections apart", async ({ page }) => {
   await choose(page, SIZE_GUIDE);

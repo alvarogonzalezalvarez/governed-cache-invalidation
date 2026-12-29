@@ -11,8 +11,8 @@ Each task names the check that proves it is done. The proposal is approved (G1) 
 
 ## 2. Reports on the page
 
-- [ ] 2.1 Show the report of the stale object, its reason and the number of the others (D3). Check: browser tests with product 103, 101 and 108 at 1280×800 and 390×844, including that the outcome needs no scrolling, and unit tests of the view for the runs that the page cannot reach.
-- [ ] 2.2 Add the summary to the title of the collapsed report (D5). Check: a browser test with the exact title for product 108 and for product 114, and a unit test for a report where every copy matched.
+- [x] 2.1 Show the report of the stale object, its reason and the number of the others (D3). Check: browser tests with product 103, 101 and 108 at 1280×800 and 390×844, including that the outcome needs no scrolling, and unit tests of the view for the runs that the page cannot reach.
+- [x] 2.2 Add the summary to the title of the collapsed report (D5). Check: a browser test with the exact title for product 108 and for product 114, and a unit test for a report where every copy matched.
 
 ## 3. Top of the page
 
