@@ -22,12 +22,12 @@ Each task names the check that proves it is done. ADR 0003 is accepted.
 ## 4. Interface
 
 - [x] 4.1 Show the report, the two endings without a plan, and the scenarios in two groups. Check: a browser test per new or changed scenario of `demo-interface`, including 320 and 390 pixels, both colour schemes and the keyboard.
-- [ ] 4.2 Stop and show the author screenshots of `old-name-108`, `check-120` and `some-price` on a phone and on a desktop. Check: the author accepts them.
+- [x] 4.2 Stop and show the author screenshots of `old-name-108`, `check-120` and `some-price` on a phone and on a desktop. Check: the author accepts them.
 
 ## 5. Close
 
-- [ ] 5.1 Update the README, and the structure section and tool list of `AGENTS.md`. Check: every path and command that they name exists.
-- [ ] 5.2 Run `pnpm verify`. Check: it passes.
+- [x] 5.1 Update the README, and the structure section and tool list of `AGENTS.md`. Check: every path and command that they name exists.
+- [x] 5.2 Run `pnpm verify`. Check: it passes.
 
 ## Workflow follow-up
 
