@@ -18,7 +18,7 @@ Each task names the check that proves it is done. Tasks marked **Author** need t
 
 ## 3. Interface
 
-- [ ] 3.1 Choice of planner, text, notice, failures and cost. Check: a browser test per scenario that names the page, on a phone and on a desktop, with the scripted adapter.
+- [ ] 3.1 Choice of planner (D10), text, notice, failures and cost. Check: a browser test per scenario that names the page, on a phone and on a desktop, with the scripted adapter.
 - [ ] 3.2 Stop and show the author screenshots of a finished live run, the cap reached and an unusable answer. Check: the author accepts them.
 
 ## 4. Evals

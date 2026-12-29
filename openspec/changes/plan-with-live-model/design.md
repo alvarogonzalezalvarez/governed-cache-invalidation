@@ -87,6 +87,10 @@ Alternative: refuse "no purge needed" when the text announces a change. Rejected
 
 The trace of `check-120` gains a verification, so the steps expected for it in `tests/evals/scenarios.test.ts` and `tests/browser/inspection.spec.ts` change. No other existing assertion may change for this decision.
 
+### D10. Place of the choice of planner
+
+The choice goes below the scenarios, or is very small. The first scenario has to stay visible without scrolling, and since `inspect-stale-objects` the definitions of tag and stale come before it. Measured when that change was implemented, the first scenario ends at 813 px of 844 on a phone (390×844) and at 663 px of 800 on a desktop (1280×800), so 31 px are left on a phone. Another system font could use up part of them.
+
 ## Risks / Trade-offs
 
 - **One visitor can spend the budget of the day.** → The loss is at most 0.50 US dollars and the fake still works. [Cloudflare advises against limiting by IP](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), and accounts are out of scope. Revisit if it happens.
