@@ -4,9 +4,9 @@ Each task names the check that proves it is done. ADR 0004 is accepted.
 
 ## 1. Session and report
 
-- [ ] 1.1 Add the line about node numbers to the limits (D5). Check: a unit test of the inspector for each prepared starting state.
-- [ ] 1.2 Give each inspection of the trace its moment, and run the second one between the refill and the last verification (D1, D2). Check: a session test per scenario of "Inspection after the refill", with an injected planner for the two plans that do not cure, and "Second inspection in the trace".
-- [ ] 1.3 Update the steps of the two evals of D7. Check: `pnpm test` passes and no other existing assertion changed.
+- [x] 1.1 Add the line about node numbers to the limits (D5). Check: a unit test of the inspector for each prepared starting state.
+- [x] 1.2 Give each inspection of the trace its moment, and run the second one between the refill and the last verification (D1, D2). Check: a session test per scenario of "Inspection after the refill", with an injected planner for the two plans that do not cure, and "Second inspection in the trace".
+- [x] 1.3 Update the steps of the two evals of D7. Check: `pnpm test` passes and no other existing assertion changed.
 
 ## 2. Interface
 

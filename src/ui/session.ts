@@ -86,7 +86,7 @@ export class Session {
       { kind: "request", id, text, changed: changedBy(request, catalogue) },
     ];
     const report = url === undefined ? undefined : inspector.inspect(url);
-    if (report) trace.push({ kind: "inspection", report });
+    if (report) trace.push({ kind: "inspection", moment: "before-plan", report });
 
     let answer: PlannerAnswer;
     try {
@@ -167,8 +167,14 @@ export class Session {
       const purged = run.trace.flatMap((step) =>
         step.kind === "execution" ? step.result.layers.flatMap(({ removed }) => removed) : [],
       );
-      const { catalogue, layers } = this.#world;
+      const { catalogue, layers, inspector } = this.#world;
       run.trace.push({ kind: "refill", stored: refill(catalogue, layers, purged) });
+      // Before the last verification, because an inspection can store a copy too.
+      const inspected = run.trace.find((step) => step.kind === "inspection");
+      if (inspected) {
+        const report = inspector.inspect(inspected.report.url);
+        run.trace.push({ kind: "inspection", moment: "after-refill", report });
+      }
       this.#verify(run, "refill");
     }
   }
