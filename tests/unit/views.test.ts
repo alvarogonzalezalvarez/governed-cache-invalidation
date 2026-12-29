@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFakePlanner } from "../../src/agent/fake-planner.ts";
 import { Session } from "../../src/ui/session.ts";
-import { inspectionsOf, outcome, refillSentences } from "../../src/ui/views.ts";
+import { inspectionsOf, outcome, previousTitle, refillSentences } from "../../src/ui/views.ts";
 
 /** Approves a plan for the given tag, whatever the fake would have answered. */
 async function completed(request: string, tag: string) {
@@ -41,6 +41,22 @@ describe("the report in view", () => {
 
   it("does not exist when the request names no URL", async () => {
     expect(inspectionsOf((await completed("price-101", "product:101")).run)).toBeUndefined();
+  });
+});
+
+describe("title of the collapsed report", () => {
+  it.each([
+    ["old-name-108", "2 of 4"],
+    // Its inspection stored the fourth copy.
+    ["size-guide-114", "3 of 3"],
+    ["check-120", "0 of 4"],
+  ])("counts the copies from before the inspection: %s", async (request, count) => {
+    const run = await new Session().start(request);
+    const report = inspectionsOf(run)?.current;
+    if (!report?.known) throw new Error("There is no report.");
+    expect(previousTitle(report)).toBe(
+      `Inspection before the purge: ${count} cached copies did not match the shop`,
+    );
   });
 });
 

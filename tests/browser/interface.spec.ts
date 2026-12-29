@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import {
   approve,
   CHECK,
@@ -70,6 +70,8 @@ const STATES: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   question: (page) => choose(page, SOME_PRICE, /Which product/),
 };
 
+const top = async (element: Locator) => (await element.boundingBox())?.y ?? Number.NaN;
+
 for (const viewport of SIZES) {
   test.describe(`at ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport });
@@ -79,6 +81,41 @@ for (const viewport of SIZES) {
       await expectVisible(page.getByText("The shop, the caches and the model are simulated."));
       await expectVisible(page.getByRole("list", { name: "How a run works" }));
       await expectVisible(page.getByRole("button", { name: PRICE }));
+    });
+
+    test("the step of the inspector is a branch, before the five fixed ones", async ({ page }) => {
+      const steps = page.getByRole("list", { name: "How a run works" }).getByRole("listitem");
+      await expect(steps).toHaveText([
+        "Inspector diagnoses, if the request names a page",
+        "Agent plans",
+        "Policy checks",
+        "You approve",
+        "Executor purges",
+        "Verification proves",
+      ]);
+      await expectVisible(steps.first());
+      const borders = await steps.evaluateAll((all) =>
+        all.map((step) =>
+          [step, ...step.querySelectorAll("*")]
+            .map((element) => getComputedStyle(element).borderStyle)
+            .filter((style) => style !== "none"),
+        ),
+      );
+      expect(borders).toEqual([["dashed"], [], [], [], [], []]);
+    });
+
+    test("the words that the scenarios need come before them, in view", async ({ page }) => {
+      const first = page.getByRole("button", { name: PRICE });
+      const words = [
+        page.getByText("55 objects, each copied in three caches so that the shop answers fast"),
+        page.getByRole("definition").filter({ hasText: "A label that cached objects share" }),
+        page.getByRole("definition").filter({ hasText: "A cached copy that is older" }),
+      ];
+      for (const word of words) {
+        await expectVisible(word);
+        expect(await top(word)).toBeLessThan(await top(first));
+      }
+      await expectVisible(first);
     });
 
     test("the verdict, the reasons and the tags need no scrolling", async ({ page }) => {
@@ -192,7 +229,9 @@ test("the vocabulary and the objects of the shop are defined", async ({ page }) 
     "1 sale banner",
     "1 checkout page",
   ]);
-  await expect(shop.getByRole("term")).toHaveText(["Tag", "Stale"]);
+  const scenarios = page.getByRole("region", { name: "Choose a scenario" });
+  await expect(scenarios.getByRole("term")).toHaveText(["Tag", "Stale"]);
+  await expect(page.getByRole("term")).toHaveText(["Tag", "Stale"]);
   await choose(page, PRICE);
   await expect(panel(page).getByRole("term")).toHaveText(["Blast radius"]);
   await expect(panel(page).getByRole("definition")).toContainText("up to 25%");

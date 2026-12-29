@@ -138,9 +138,9 @@ occurred, from the request to the last verification.
 
 #### Scenario: Second inspection in the trace
 
-- **WHEN** a second inspection runs
-- **THEN** the trace has it, with its report, between the refill and the last verification,
-  and tells it apart from the first
+- **WHEN** one or two inspections run after the refill
+- **THEN** the trace has each of them, with its URL and its report, between the refill and the
+  last verification, and tells them apart from one made before the plan
 
 ### Requirement: Deterministic evals
 
@@ -239,7 +239,7 @@ report its outcome instead of the plan metrics.
 
 ### Requirement: Inspection after the refill
 
-When an execution completes and the request named a URL, the demo SHALL inspect the same URL once more, after the refill and before the last verification. It SHALL NOT do so after a partial failure, a rejection, an outdated approval or a run without a plan. The second report SHALL NOT be available to the agent.
+When an execution completes and the request named a URL, the demo SHALL inspect the same URL once more, after the refill and before the last verification, whether or not anything is stale. No inspection SHALL run after a partial failure, a rejection, an outdated approval or a run without a plan. No report made after the refill SHALL be available to the agent.
 
 #### Scenario: Old copy cured
 
@@ -268,10 +268,39 @@ When an execution completes and the request named a URL, the demo SHALL inspect 
 
 #### Scenario: Partial failure and retry
 
-- **WHEN** a layer fails during the execution for product 108, and a retry completes it
-- **THEN** there is no second inspection after the failure, and there is one after the retry
+- **WHEN** a layer fails during the execution for product 108 or for product 103, and a retry completes it
+- **THEN** there is no inspection between the failure and the retry, and there is one after the refill that follows the retry
 
 #### Scenario: Out of reach of the agent
 
-- **WHEN** a run with a second inspection finishes
-- **THEN** the trace has no MCP call after the approval, and `read_inspection` never returned the second report
+- **WHEN** a run with an inspection after the refill finishes
+- **THEN** the trace has no MCP call after the approval, and `read_inspection` never returned a report made after the refill
+
+### Requirement: Inspection of a stale object
+
+When an execution completes and verification finds stale objects, none of which is the URL that the request names, the demo SHALL inspect one of them, after the refill and any inspection of that URL, and before the last verification. It SHALL choose the first, in a fixed order, of those that the refill spread or, if it spread none, of all of them. The same run SHALL always give the same choice. There SHALL be at most two inspections after the refill.
+
+#### Scenario: Stale object that the refill spread
+
+- **WHEN** the plan for product 103 is approved and its execution completes
+- **THEN** the run has one inspection, that of `/es/category/shoes`, which finds every copy different, and the tags that it gives for the Redis entry lack `product:103` while those of the CDN include it
+
+#### Scenario: Several stale objects
+
+- **WHEN** a plan for `product:103` completes after the change of the legal footer, which leaves 29 stale objects
+- **THEN** the only object inspected is the shoes listing, which is the one that the refill spread
+
+#### Scenario: Several stale objects and none spread
+
+- **WHEN** a planner answers the new price of product 101 with a plan for `product:102`, and the plan is approved and completes
+- **THEN** the only object inspected is the page of product 101, and the result is the same each time that the run is repeated
+
+#### Scenario: The stale object is the page of the request
+
+- **WHEN** a plan for `product:109` completes in the run about product 108
+- **THEN** the run has one inspection after the refill, that of the page of product 108
+
+#### Scenario: Another object changes while the plan waits
+
+- **WHEN** the content of the page of product 103 changes while the plan for product 108 waits for approval, and the plan is then approved and completes
+- **THEN** the run has two inspections after the refill: first that of the page of product 108, where every copy equals the fresh answer, and then that of the page of product 103, where every copy is different

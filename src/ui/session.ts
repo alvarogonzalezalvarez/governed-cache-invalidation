@@ -8,8 +8,10 @@ import type { LayerName, Layers } from "../domain/layers.ts";
 import { refill } from "../domain/refill.ts";
 import { changedBy, REQUESTS } from "../domain/requests.ts";
 import { review, type Review } from "../domain/review.ts";
+import { chooseStale } from "../domain/stale-object.ts";
 import type { TraceStep } from "../domain/trace.ts";
-import { findStale } from "../domain/verification.ts";
+import { urlOf } from "../domain/urls.ts";
+import { findStale, type StaleObjects } from "../domain/verification.ts";
 import { createWorld, type World } from "../domain/world.ts";
 import { connectClient, createServer } from "../mcp/server.ts";
 
@@ -161,33 +163,52 @@ export class Session {
     const result = this.#executor.execute(approval, failing);
     run.trace.push({ kind: "execution", attempt: this.#attempt, result });
     run.status = result.status;
-    if (result.status !== "outdated") this.#verify(run, "purge");
-    if (result.status === "completed") {
-      // Every attempt counts: a retry removes nothing from the layers purged before it.
-      const purged = run.trace.flatMap((step) =>
-        step.kind === "execution" ? step.result.layers.flatMap(({ removed }) => removed) : [],
-      );
-      const { catalogue, layers, inspector } = this.#world;
-      run.trace.push({ kind: "refill", stored: refill(catalogue, layers, purged) });
-      // Before the last verification, because an inspection can store a copy too.
-      const inspected = run.trace.find((step) => step.kind === "inspection");
-      if (inspected) {
-        const report = inspector.inspect(inspected.report.url);
-        run.trace.push({ kind: "inspection", moment: "after-refill", report });
-      }
-      this.#verify(run, "refill");
+    if (result.status === "outdated") return;
+    const stale = this.#verify(run, "purge");
+    if (result.status !== "completed") return;
+
+    // Every attempt counts: a retry removes nothing from the layers purged before it.
+    const purged = run.trace.flatMap((step) =>
+      step.kind === "execution" ? step.result.layers.flatMap(({ removed }) => removed) : [],
+    );
+    const { catalogue, layers, inspector } = this.#world;
+    const stored = refill(catalogue, layers, purged);
+    run.trace.push({ kind: "refill", stored });
+    // Before the last verification, because an inspection can store a copy too.
+    const named = run.trace.find((step) => step.kind === "inspection")?.report.url;
+    for (const url of urlsToInspect(named, stale, chooseStale(catalogue, stale, stored))) {
+      const report = inspector.inspect(url);
+      run.trace.push({ kind: "inspection", moment: "after-refill", report });
     }
+    this.#verify(run, "refill");
   }
 
-  #verify(run: Run, after: "purge" | "refill"): void {
+  #verify(run: Run, after: "purge" | "refill"): StaleObjects {
     const stale = findStale(this.#world.catalogue, this.#world.layers);
     run.trace.push({ kind: "verification", after, stale });
+    return stale;
   }
 
   #expect(status: RunStatus): Run {
     if (this.#run?.status !== status) throw new Error(`There is no plan ${status}.`);
     return this.#run;
   }
+}
+
+/**
+ * What to inspect after the refill: the URL that the request names and, unless that one is stale
+ * itself, the chosen stale object.
+ */
+function urlsToInspect(
+  named: string | undefined,
+  stale: StaleObjects,
+  chosen: string | undefined,
+): string[] {
+  const urls = named === undefined ? [] : [named];
+  const namedIsStale = Object.values(stale).some((keys) =>
+    keys.some((key) => urlOf(key) === named),
+  );
+  return chosen === undefined || namedIsStale ? urls : [...urls, urlOf(chosen)];
 }
 
 /** What the answer means for the run. The planner's word is compared with the inspection. */

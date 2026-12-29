@@ -1,16 +1,19 @@
 import { affectedObjects, type LayerImpact } from "../domain/blast-radius.ts";
 import type { Catalogue } from "../domain/catalogue.ts";
-import type {
-  Compared,
-  InspectedCopy,
-  InspectionReport,
-  KnownReport,
+import {
+  unequalCopies,
+  type Compared,
+  type InspectedCopy,
+  type InspectionReport,
+  type KnownReport,
 } from "../domain/inspection.ts";
 import { LAYER_ORDER, type LayerName, type Layers } from "../domain/layers.ts";
 import { DEFAULT_POLICY, type Verdict } from "../domain/policy.ts";
 import type { Refill } from "../domain/refill.ts";
 import type { Review } from "../domain/review.ts";
+import { spreadCopies } from "../domain/stale-object.ts";
 import type { TraceStep } from "../domain/trace.ts";
+import { keyOf } from "../domain/urls.ts";
 import type { StaleObjects } from "../domain/verification.ts";
 import type { World } from "../domain/world.ts";
 import { button, h } from "./dom.ts";
@@ -261,13 +264,10 @@ export function refillSentences(
   catalogue: Catalogue,
 ): string[] {
   const stale = [...new Set(LAYER_ORDER.flatMap((layer) => verified[layer]))];
-  const stored = LAYER_ORDER.flatMap((layer) =>
-    refilled[layer].map((copy) => ({ ...copy, layer })),
-  );
   const spread = stale.flatMap((key) => {
-    const copies = stored.filter((copy) => copy.key === key && copy.from !== "shop");
+    const copies = spreadCopies(refilled, key);
     const from = copies[0]?.from;
-    if (!from || from === "shop") return [];
+    if (!from) return [];
     const title = catalogue.get(key)?.title ?? key;
     const layers = names(copies.map(({ layer }) => layer));
     return `${LAYER_NAMES[from]} kept an old copy of “${title}”, which the plan did not reach there. On the next visit, ${layers} copied it back from ${LAYER_NAMES[from]}. A tag missing in one cache is enough to undo the purge.`;
@@ -376,36 +376,46 @@ function reportBody(report: KnownReport, before: string | undefined) {
   ];
 }
 
-/** The current diagnosis in full. Its conclusion is shown apart, before the plan. */
-function inspectionView({ current, previous }: Inspections, before: string | undefined) {
-  if (!current.known) return [];
-  return [
-    h(
+/** The current reports in full. Their conclusions are shown apart, before the plan. */
+function inspectionView(inspections: Inspections, before: string | undefined) {
+  const { previous, chosen } = inspections;
+  const reports = currentReports(inspections).filter((report) => report.known);
+  const sections = reports.map((report, i) => {
+    const id = i === 0 ? "inspection" : `inspection-${i + 1}`;
+    return h(
       "section",
-      { class: "inspection", "aria-labelledby": "inspection" },
+      { class: "inspection", "aria-labelledby": id },
       h(
         "h3",
-        { id: "inspection" },
+        { id },
         "Inspection of ",
-        code(current.url),
-        previous && " after the purge",
+        code(report.url),
+        (previous || chosen) && " after the purge",
       ),
-      reportBody(current, previous ? undefined : before),
-      h(
-        "dl",
-        {},
-        h("dt", {}, "Node"),
+      reportBody(report, previous ? undefined : before),
+      i === reports.length - 1 &&
         h(
-          "dd",
+          "dl",
           {},
-          "One of the two Varnish servers behind a load balancer, each with its own copies.",
+          h("dt", {}, "Node"),
+          h(
+            "dd",
+            {},
+            "One of the two Varnish servers behind a load balancer, each with its own copies.",
+          ),
+          h("dt", {}, "Fresh answer"),
+          h("dd", {}, "What the shop itself answers now, without any cache in between."),
         ),
-        h("dt", {}, "Fresh answer"),
-        h("dd", {}, "What the shop itself answers now, without any cache in between."),
-      ),
-    ),
-    ...(previous?.known ? [previousView(previous, before)] : []),
-  ];
+    );
+  });
+  return [...sections, ...(previous?.known ? [previousView(previous, before)] : [])];
+}
+
+/** The title of the collapsed report. The copies that its own inspection stored do not count. */
+export function previousTitle(report: KnownReport): string {
+  const cached = report.copies.filter(({ before }) => before);
+  const unequal = unequalCopies(report).filter(({ before }) => before);
+  return `Inspection before the purge: ${unequal.length} of ${cached.length} cached copies did not match the shop`;
 }
 
 /** The report made before the plan, once there is a newer one. That one defines the terms. */
@@ -413,37 +423,92 @@ function previousView(report: KnownReport, before: string | undefined) {
   return h(
     "details",
     { class: "previous" },
-    h("summary", {}, "Inspection before the purge"),
+    h("summary", {}, previousTitle(report)),
     h("div", { class: "inspection" }, h("p", {}, report.conclusion), reportBody(report, before)),
   );
 }
 
+/** A stale object that the request does not name, and why it was inspected. */
+interface Chosen {
+  readonly report: InspectionReport;
+  /** Whether the refill spread its old copy. */
+  readonly spread: boolean;
+  /** How many other objects are stale. */
+  readonly others: number;
+}
+
 interface Inspections {
-  /** The one that describes the caches as they are now. */
+  /** The first one that describes the caches as they are now. */
   readonly current: InspectionReport;
   /** The one made before the plan, when a purge has made it old. */
   readonly previous?: InspectionReport;
+  /** Its report is the current one, or follows it when the request names a page. */
+  readonly chosen?: Chosen;
 }
 
-/** Which report goes first. Whether the purge cured the page makes no difference. */
+const currentReports = ({ current, chosen }: Inspections): InspectionReport[] =>
+  chosen && chosen.report !== current ? [current, chosen.report] : [current];
+
+/** Which reports to show, and in which order. Whether the purge cured the page changes nothing. */
 export function inspectionsOf(run: Run): Inspections | undefined {
-  const report = (wanted: "before-plan" | "after-refill") =>
-    steps(run, "inspection").find(({ moment }) => moment === wanted)?.report;
-  const [first, second] = [report("before-plan"), report("after-refill")];
-  if (!first) return undefined;
-  return second ? { current: second, previous: first } : { current: first };
+  const reports = (wanted: "before-plan" | "after-refill") =>
+    steps(run, "inspection").flatMap(({ moment, report }) => (moment === wanted ? [report] : []));
+  const [first] = reports("before-plan");
+  const after = reports("after-refill");
+  const current = after[0] ?? first;
+  if (!current) return undefined;
+  const other = after.find(({ url }) => url !== first?.url);
+  return {
+    current,
+    ...(first && first !== current && { previous: first }),
+    ...(other && { chosen: chosenOf(run, other) }),
+  };
 }
 
-function conclusionView({ current, previous }: Inspections) {
+function chosenOf(run: Run, report: InspectionReport): Chosen {
+  const refilled = steps(run, "refill").at(-1)?.stored;
+  const key = keyOf(report.url);
+  const stale = new Set(results(run).flatMap((result) => result.stale));
+  return {
+    report,
+    spread: refilled !== undefined && key !== undefined && spreadCopies(refilled, key).length > 0,
+    others: [...stale].filter((other) => other !== key).length,
+  };
+}
+
+function chosenView({ spread, others }: Chosen) {
+  const reason = spread
+    ? "the refill spread its old copy"
+    : "it is still stale and the refill spread no other object";
+  const plural = others === 1 ? "object remains" : "objects remain";
+  const rest = others === 0 ? "No other stale object remains" : `${others} other stale ${plural}`;
+  return h("p", { class: "chosen" }, `This object was inspected because ${reason}. ${rest}.`);
+}
+
+function conclusionView(inspections: Inspections) {
+  const { previous, chosen } = inspections;
+  const reports = currentReports(inspections);
   const title = previous ? "Inspection after the purge: " : "Inspection before planning: ";
   return [
-    h("p", { class: "conclusion" }, h("strong", {}, title), current.conclusion),
-    ...(previous
+    ...reports.flatMap((report) =>
+      report === chosen?.report
+        ? [
+            h(
+              "p",
+              { class: "conclusion" },
+              h("strong", {}, "Inspection of ", code(report.url), " after the purge: "),
+              report.conclusion,
+            ),
+            chosenView(chosen),
+          ]
+        : [h("p", { class: "conclusion" }, h("strong", {}, title), report.conclusion)],
+    ),
+    ...(previous || chosen
       ? [
           h(
             "p",
             { class: "scope" },
-            "The inspection covers this URL only. The verification covers every object in the caches.",
+            `${reports.length > 1 ? "Each inspection covers one URL only." : "The inspection covers this URL only."} The verification covers every object in the caches.`,
           ),
         ]
       : []),

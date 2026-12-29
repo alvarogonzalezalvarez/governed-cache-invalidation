@@ -79,6 +79,16 @@ h1 {
   content: "→";
   margin-left: 0.6rem;
 }
+/* Not a stage of every run. Its arrow stays beside it when the text wraps. */
+.steps li:has(.branch) {
+  display: flex;
+  align-items: center;
+}
+.branch {
+  padding: 0 0.4rem;
+  border: 1px dashed currentcolor;
+  border-radius: 0.3rem;
+}
 
 /* The page */
 .columns {
@@ -154,6 +164,16 @@ summary {
 }
 .option select {
   color: var(--ink);
+}
+/* Each term on the line of its definition, to keep the first scenario in view. */
+.vocabulary {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1.25rem;
+}
+.vocabulary dt,
+.vocabulary dd {
+  display: inline;
 }
 .shop {
   display: grid;

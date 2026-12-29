@@ -4,7 +4,7 @@ Demo of governed cache invalidation by tags over MCP. An agent proposes a plan, 
 
 When a request names a page, plain code inspects it first: it asks each cache layer, and both Varnish nodes behind their load balancer, and compares every copy with a fresh answer. The agent reads that report but cannot run the inspection ([ADR 0003](docs/adr/0003-inspect-before-the-agent-plans.md)). It can then propose a plan, answer that no purge is needed, or ask a question.
 
-When an approved purge completes and the caches refill, the same code inspects the page again, so the demo shows the state that the purge left ([ADR 0004](docs/adr/0004-inspect-again-after-the-refill.md)). The agent never sees that second report.
+When an approved purge completes and the caches refill, the same code inspects the page again, so the demo shows the state that the purge left ([ADR 0004](docs/adr/0004-inspect-again-after-the-refill.md)). If something else is still stale, and that page is not, it also inspects one stale object, even when the request names no page: one that the refill spread, otherwise the first in a fixed order ([ADR 0005](docs/adr/0005-inspect-a-stale-object-after-the-refill.md)). The agent never sees the reports made after the refill.
 
 **Live demo:** <https://cache-lab.alvarogonzalezalvarez.com>
 

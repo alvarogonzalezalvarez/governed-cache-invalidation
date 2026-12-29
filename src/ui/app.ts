@@ -6,6 +6,7 @@ import { button, h } from "./dom.ts";
 import { Session } from "./session.ts";
 import { LAYER_NAMES, outcome, panelView, startView } from "./views.ts";
 
+/** The steps of every run. The inspector comes before them, only if the request names a page. */
 const STEPS = [
   ["Agent", "plans"],
   ["Policy", "checks"],
@@ -44,18 +45,30 @@ function shopView(catalogue: Catalogue) {
         return h("li", {}, h("strong", {}, String(count)), ` ${name}`);
       }),
     ),
-    h("p", {}, "Three caches hold a copy of each one, so that the shop answers fast."),
+  );
+}
+
+const define = (term: string, definition: string) =>
+  h("div", {}, h("dt", {}, term), " ", h("dd", {}, definition));
+
+/** The two words that the scenarios need, before the first of them. */
+function vocabularyView(catalogue: Catalogue) {
+  return h(
+    "div",
+    { class: "vocabulary" },
+    h(
+      "p",
+      {},
+      `${catalogue.size} objects, each copied in three caches so that the shop answers fast.`,
+    ),
     h(
       "dl",
       {},
-      h("dt", {}, "Tag"),
-      h(
-        "dd",
-        {},
+      define(
+        "Tag",
         "A label that cached objects share, so that one purge removes every object that carries it.",
       ),
-      h("dt", {}, "Stale"),
-      h("dd", {}, "A cached copy that is older than the current content of the shop."),
+      define("Stale", "A cached copy that is older than the current content of the shop."),
     ),
   );
 }
@@ -154,6 +167,16 @@ export function mount(root: Element): void {
         h(
           "ol",
           { class: "steps", "aria-label": "How a run works" },
+          h(
+            "li",
+            {},
+            h(
+              "span",
+              { class: "branch" },
+              h("strong", {}, "Inspector"),
+              " diagnoses, if the request names a page",
+            ),
+          ),
           STEPS.map(([who, does]) => h("li", {}, h("strong", {}, who), ` ${does}`)),
         ),
         h(
@@ -169,6 +192,7 @@ export function mount(root: Element): void {
       h(
         "section",
         { class: "choose", "aria-labelledby": "choose" },
+        vocabularyView(catalogue),
         h("h2", { id: "choose" }, "Choose a scenario"),
         GROUPS.map(([group, title]) => [
           h("h3", { id: group }, title),

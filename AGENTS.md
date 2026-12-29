@@ -45,7 +45,7 @@ Never weaken, skip or delete a test, lint rule or spec scenario to get a passing
 - `src/domain/`: catalogue, layers, inspector, policy, executor, verification and trace. Plain TypeScript. The inspector only sees the answers to its requests, never the layers.
 - `src/mcp/`: MCP server with the read and plan tools: `inspect_tag`, `estimate_blast_radius`, `plan_invalidation` and `read_inspection`, which returns a finished report and never starts an inspection.
 - `src/agent/`: the planner behind an interface; it only receives an MCP client.
-- `src/ui/`: the session, which runs the inspection before the agent plans and a second inspection after the refill, and the approval interface. The only caller of the executor.
+- `src/ui/`: the session and the approval interface. The session inspects the page that the request names before the agent plans and again after the refill, and then one stale object if something is stale and that page is not. The only caller of the executor.
 - `tests/unit/`, `tests/contract/`, `tests/evals/`, `tests/browser/`.
 
 ## Commands
