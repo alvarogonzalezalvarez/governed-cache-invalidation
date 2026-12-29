@@ -44,6 +44,8 @@ A report about an unknown URL has no detail, so it has no control.
 
 One pure function receives the refill, the key, the world and the tags of the plan, and returns where the old copy came from and which tags it lacks, or nothing. The paragraph about the refill and the summary both use it, so they cannot disagree. It is the calculation that `refillSentences` has today, moved.
 
+The author accepted one added condition on 2026-12-30: there is a cause only if the copy that spread was old. One Varnish node can give a fresh copy while the other keeps an old one, and then the refill is not why the object is stale. No scenario of the page reaches this, and a unit test does.
+
 | What the run shows | Summary of a stale object |
 |---|---|
 | Spread, and the source lacks tags of the plan that the object should have | "...because the refill spread its old copy from Redis, which lacks the tag `product:103`" |

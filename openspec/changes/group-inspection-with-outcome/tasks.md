@@ -14,12 +14,12 @@ Each task names the check that proves it is done. The proposal is approved (G1, 
 - [x] 2.1 Group each summary with its control and its report, and set the order of D1 to D3. Check: a browser test per scenario of "Order of the result panel" at 1280×800 and 390×844, and a unit test of the run with two current reports.
 - [x] 2.2 Style the control and its two texts (D2). Check: a browser test per scenario of "Report on demand", "Opening a report keeps the place" and "Controls named after their URL" that the page can reach, at both sizes, with the scroll position and the focused element before and after, the visible text of the control and its accessible name; and a unit test of the URL in each control of the run with two current reports.
 - [x] 2.3 Update the existing browser tests as D7 lists, including those that would read hidden text, and invert the assertion about other stale objects instead of deleting it. Check: `pnpm test:browser` passes, the decision controls are in view in every scenario at both sizes, contrast and sideways scroll are checked with the reports open and closed, and no assertion outside D7 changed.
-- [ ] 2.4 Stop and show the author screenshots, on a phone and on a desktop, of product 108 before and after approving, and of product 103 after approving with the report closed and open. Check: the author accepts them.
+- [x] 2.4 Stop and show the author screenshots, on a phone and on a desktop, of product 108 before and after approving, and of product 103 after approving with the report closed and open. Check: the author accepts them.
 
 ## 3. Close
 
-- [ ] 3.1 Read the README and `AGENTS.md` for sentences about where the page shows the inspection. Check: none contradicts the new order.
-- [ ] 3.2 Run `pnpm verify`. Check: it passes.
+- [x] 3.1 Read the README and `AGENTS.md` for sentences about where the page shows the inspection. Check: none contradicts the new order.
+- [x] 3.2 Run `pnpm verify`. Check: it passes.
 
 ## Workflow follow-up
 
