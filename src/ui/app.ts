@@ -136,7 +136,7 @@ export function mount(root: Element): void {
   });
 
   const { catalogue, layers } = session.world;
-  show("idle", "Every cache is full and fresh", ...startView(layers));
+  show("idle", "Every cached copy is fresh", ...startView(layers));
 
   root.replaceChildren(
     h(

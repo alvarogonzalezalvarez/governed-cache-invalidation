@@ -10,8 +10,8 @@ Each task names the check that proves it is done. ADR 0004 is accepted.
 
 ## 2. Interface
 
-- [ ] 2.1 Show the second inspection first and the first one collapsed (D4). Check: a browser test per scenario of "The current inspection goes first", at 1280×800 and 390×844, and no repeated id or definition in the page. The page has no way to inject a planner, so "Purge that does not cure" is a unit test of the heading and of the choice of the report in view.
-- [ ] 2.2 Correct the sentences about the refill and the first view (D6). Check: a unit test for each combination of the two kinds of old copies, a browser test with product 101 and with the first view, and `grep -ri "full and fresh" src/` finds nothing.
+- [x] 2.1 Show the second inspection first and the first one collapsed (D4). Check: a browser test per scenario of "The current inspection goes first", at 1280×800 and 390×844, and no repeated id or definition in the page. The page has no way to inject a planner, so "Purge that does not cure" is a unit test of the heading and of the choice of the report in view.
+- [x] 2.2 Correct the sentences about the refill and the first view (D6). Check: a unit test for each combination of the two kinds of old copies, a browser test with product 101 and with the first view, and `grep -ri "full and fresh" src/` finds nothing.
 - [ ] 2.3 Stop and show the author screenshots of product 108 after approving, on a phone and on a desktop, with the first report closed and open. Check: the author accepts them.
 
 ## 3. Close

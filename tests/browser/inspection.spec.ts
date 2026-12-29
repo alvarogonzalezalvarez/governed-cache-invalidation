@@ -1,10 +1,12 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   approve,
   CHECK,
   choose,
   copies,
   expectResult,
+  expectVisible,
+  failNext,
   impact,
   inspection,
   OLD_NAME,
@@ -12,7 +14,9 @@ import {
   panel,
   PRICE,
   reject,
+  retry,
   SIZE_GUIDE,
+  SIZES,
   SOME_PRICE,
   test,
   trace,
@@ -120,4 +124,98 @@ test("the keyboard reaches the outcome of a run without a plan", async ({ page }
     await expect(outcome(page)).toHaveText(heading);
     await expect(outcome(page)).toBeFocused();
   }
+});
+
+const conclusion = (page: Page) => panel(page).locator(".conclusion");
+const summary = (page: Page) => panel(page).getByText("Inspection before the purge");
+const previous = (page: Page) => panel(page).locator("details.previous");
+
+/** Nothing in the page has the id of another element, and each term is defined once. */
+const expectUnique = async (page: Page) => {
+  const ids = await page.locator("[id]").evaluateAll((all) => all.map((element) => element.id));
+  expect(ids.length).toBeGreaterThan(0);
+  expect(new Set(ids).size).toBe(ids.length);
+  const terms = await page.locator("dt").allTextContents();
+  expect(terms).toContain("Node");
+  expect(new Set(terms).size).toBe(terms.length);
+};
+
+for (const viewport of SIZES) {
+  test.describe(`the current inspection goes first, at ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("after approving, only the collapsed report tells the old state", async ({ page }) => {
+      await choose(page, OLD_NAME);
+      await approve(page).click();
+      await expect(conclusion(page)).toHaveText(
+        "Inspection after the purge: Every copy found equals the fresh answer.",
+      );
+      await expect(panel(page)).toContainText("The inspection covers this URL only.");
+      await expect(panel(page)).toContainText("The verification covers every object");
+      await expect(inspection(page).getByRole("heading", { level: 3 })).toHaveText(
+        "Inspection of /es/product/108 after the purge",
+      );
+      await expect(copies(page).filter({ hasText: "Equal" })).toHaveCount(4);
+
+      await expect(previous(page)).not.toHaveAttribute("open");
+      // The trace is the record of the whole run, collapsed too.
+      const shown = (
+        await panel(page)
+          .locator(".content > :not(details.previous, details.trace)")
+          .allTextContents()
+      ).join(" ");
+      const old = await previous(page).textContent();
+      expect(old).toMatch(/different/i);
+      expect(old).toContain("did not reach one of the two Varnish nodes");
+      expect(shown).toContain("Every copy found equals");
+      expect(shown).not.toMatch(/different/i);
+      expect(shown).not.toContain("did not reach");
+      await expectUnique(page);
+    });
+
+    for (const how of ["pointer", "keyboard"] as const) {
+      test(`looking back with the ${how}`, async ({ page }) => {
+        await choose(page, OLD_NAME);
+        await approve(page).click();
+        const body = previous(page).locator(".inspection");
+        await expect(body).toBeHidden();
+        if (how === "pointer") {
+          await summary(page).click();
+        } else {
+          await summary(page).focus();
+          await page.keyboard.press("Enter");
+        }
+        await expect(body).toBeVisible();
+        await expect(body).toContainText(/The CDN \(Akamai\) and Varnish node [12] are different/);
+        await expect(body.locator(".copies > li")).toHaveCount(4);
+        await expect(body.locator(".copies > li", { hasText: "Different: name" })).toHaveCount(2);
+        await expect(body).toContainText("Before this run: Product 108 got a new name");
+        await expect(body).toContainText("What the inspection changed");
+        await expect(body).toContainText("What it cannot know");
+        await expectUnique(page);
+      });
+    }
+
+    test("a partial failure keeps the first inspection until the retry", async ({ page }) => {
+      await failNext(page, "varnish");
+      await choose(page, OLD_NAME);
+      await approve(page).click();
+      await expect(outcome(page)).toHaveText("Varnish failed.");
+      await expect(conclusion(page)).toContainText(/^Inspection before planning: The CDN/);
+      await expect(previous(page)).toHaveCount(0);
+      await retry(page).click();
+      await expect(conclusion(page)).toContainText(/^Inspection after the purge: Every copy/);
+      await expectVisible(outcome(page));
+    });
+  });
+}
+
+test("the trace tells the two inspections apart", async ({ page }) => {
+  await choose(page, SIZE_GUIDE);
+  await approve(page).click();
+  await page.getByText(/^Trace of the run/).click();
+  await expect(trace(page).filter({ hasText: /^Inspection/ })).toHaveText([
+    /^Inspection before the plan .*incomplete/,
+    /^Inspection after the refill .*Every copy found equals/,
+  ]);
 });
