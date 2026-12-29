@@ -1,6 +1,6 @@
 # Tasks: Inspect before planning
 
-Each task names the check that proves it is done. ADR 0003 must be accepted before section 1.
+Each task names the check that proves it is done. ADR 0003 is accepted.
 
 ## 1. Two nodes, bodies and time
 

@@ -1,6 +1,6 @@
 # Handoff: inspect-before-planning
 
-The proposal needs the approval of the author (G1), and ADR 0003 needs to be accepted, before any implementation.
+The author approved the proposal (G1) and accepted ADR 0003 on 2026-12-29.
 
 Suggested model for the implementation: Sonnet, and Opus for section 4, because the specification cannot settle the visual result. Work on the branch `feat/inspect-before-planning`.
 

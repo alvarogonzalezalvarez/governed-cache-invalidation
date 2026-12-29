@@ -37,10 +37,10 @@ It is the first of two changes. The second, `plan-with-live-model`, puts a real 
 - Asking for an inspection from the agent, or a conversation after its question.
 - Any system, name, tag, URL or configuration of a real company.
 
-## Assumptions that need the approval of the author (G1)
+## Assumptions approved by the author (G1, 2026-12-29)
 
 1. The two nodes are simulated in the browser, as the rest of the demo. A laboratory with real containers would need its own change and an ADR.
-2. The inspection runs before the agent and is not one of its tools (ADR 0003, proposed).
+2. The inspection runs before the agent and is not one of its tools (ADR 0003).
 3. One site with two nodes is enough to show the problem.
 4. An inspection runs only when the request names a URL.
 5. The invented lifetimes are 12 hours in Varnish and 10 minutes in the CDN.

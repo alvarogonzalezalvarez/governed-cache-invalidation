@@ -36,7 +36,7 @@ It is the second of two changes and starts when `inspect-before-planning` is arc
 - Any limit per visitor. See the risks in `design.md`.
 - A change in the policy, the executor or the approval.
 
-## Assumptions that need the approval of the author (G1)
+## Assumptions approved by the author (G1, 2026-12-29)
 
 1. The limits of ADR 0002 stay as they are: Claude Haiku 5.5, 8,000 input and 2,000 output tokens per call, 4 calls per run, 0.50 US dollars a day.
 2. The visitor edits the text, but the content change behind it is still that of the chosen scenario, so that the result can be verified.
