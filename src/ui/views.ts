@@ -1,11 +1,13 @@
 import { affectedObjects, type LayerImpact } from "../domain/blast-radius.ts";
 import type { Catalogue } from "../domain/catalogue.ts";
+import type { Compared, InspectedCopy, InspectionReport } from "../domain/inspection.ts";
 import { LAYER_ORDER, type LayerName, type Layers } from "../domain/layers.ts";
 import { DEFAULT_POLICY, type Verdict } from "../domain/policy.ts";
+import type { Review } from "../domain/review.ts";
 import type { TraceStep } from "../domain/trace.ts";
 import type { World } from "../domain/world.ts";
 import { button, h } from "./dom.ts";
-import type { Run } from "./session.ts";
+import type { Run, RunOutcome } from "./session.ts";
 
 export const LAYER_NAMES = { redis: "Redis", varnish: "Varnish", akamai: "Akamai" } as const;
 const LAYER_ROLES = {
@@ -62,9 +64,30 @@ function results(run: Run): LayerResult[] {
   });
 }
 
+interface Heading {
+  readonly tone: "ok" | "bad" | "warn" | "ask";
+  readonly title: string;
+}
+
+/** The heading of a run without a plan: what the agent answered, and whether to believe it. */
+function answered(answer: RunOutcome): Heading {
+  if (answer.kind === "question") return { tone: "ask", title: answer.question };
+  if (answer.kind === "plan") throw new Error("The run has a plan.");
+  return answer.contradictedBy.length > 0
+    ? {
+        tone: "warn",
+        title: `The inspection contradicts the agent, which said: “${answer.reason}”`,
+      }
+    : { tone: "ok", title: `No purge needed. ${answer.reason}` };
+}
+
 /** The heading of the panel: how the run stands, in words. */
-export function outcome(run: Run): { tone: "ok" | "bad" | "warn" | "ask"; title: string } {
+export function outcome(run: Run): Heading {
   switch (run.status) {
+    case "question":
+    case "no-purge":
+    case "contradicted":
+      return answered(run.outcome);
     case "awaiting-approval":
       return { tone: "ask", title: "Accepted by the policy. Do you approve it?" };
     case "blocked":
@@ -257,9 +280,158 @@ function definitions({ violations }: Verdict) {
   );
 }
 
+const amount = (value: number, unit: string): string => `${value} ${unit}`;
+
+/** A time in words, such as 2 h 30 min. */
+function duration(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  return [hours > 0 && amount(hours, "h"), (rest > 0 || hours === 0) && amount(rest, "min")]
+    .filter((part) => part !== false)
+    .join(" ");
+}
+
+const ORIGINS = {
+  "this-inspection": "Not cached before. This inspection stored the copy.",
+  "earlier-inspection": "Stored by an earlier inspection.",
+  unknown: "Stored before any inspection.",
+} as const;
+
+function comparedText({ comparison, different, missing }: Compared): string {
+  if (comparison === "equal") return "Equal";
+  const lacks = `lacks ${missing.join(", ")}`;
+  if (comparison === "incomplete") return `Incomplete: ${lacks}`;
+  return `Different: ${different.join(", ")}${missing.length > 0 ? `; ${lacks}` : ""}`;
+}
+
+/** How much of its time to live a copy has used. It repeats what the text next to it says. */
+function lifeBar(used: number) {
+  const bar = h("span", { class: "life", "aria-hidden": "true" }, h("i"));
+  // Set here and not in the markup: the Content-Security-Policy blocks style attributes.
+  bar.style.setProperty("--used", `${used * 100}%`);
+  return bar;
+}
+
+function copyView(copy: InspectedCopy) {
+  const { layer, node, before, compared, origin } = copy;
+  const name = node === undefined ? LAYER_NAMES[layer] : `${LAYER_NAMES[layer]} node ${node}`;
+  const life = before?.lifetime;
+  return h(
+    "li",
+    { "data-comparison": compared?.comparison ?? "none" },
+    h("strong", {}, name),
+    h("span", { class: "role" }, LAYER_ROLES[layer]),
+    h("span", { class: "compared" }, compared ? comparedText(compared) : "No copy"),
+    before &&
+      h(
+        "span",
+        { class: "age" },
+        life
+          ? `Age ${duration(before.age)} of ${duration(life.declared)}, ${duration(life.left)} left.`
+          : `Age ${duration(before.age)}.`,
+      ),
+    life && lifeBar(before.age / life.declared),
+    h("span", { class: "origin" }, origin ? ORIGINS[origin] : "Not cached."),
+    before && h("span", { class: "tags" }, "Tags: ", code(before.tags.join(", "))),
+  );
+}
+
+/** The diagnosis in full. Its conclusion is shown apart, before the plan. */
+function inspectionView(report: InspectionReport, before: string | undefined) {
+  if (!report.known) return [];
+  return [
+    h(
+      "section",
+      { class: "inspection", "aria-labelledby": "inspection" },
+      h("h3", { id: "inspection" }, "Inspection of ", code(report.url)),
+      before !== undefined && h("p", {}, h("strong", {}, "Before this run: "), before),
+      h("ul", { class: "copies" }, report.copies.map(copyView)),
+      h("h4", {}, "What the inspection changed"),
+      report.footprint.map((line) => h("p", {}, line)),
+      h("h4", {}, "What it cannot know"),
+      report.limits.map((line) => h("p", { class: "limits" }, line)),
+      h(
+        "dl",
+        {},
+        h("dt", {}, "Node"),
+        h(
+          "dd",
+          {},
+          "One of the two Varnish servers behind a load balancer, each with its own copies.",
+        ),
+        h("dt", {}, "Fresh answer"),
+        h("dd", {}, "What the shop itself answers now, without any cache in between."),
+      ),
+    ),
+  ];
+}
+
+const inspectionOf = (run: Run): InspectionReport | undefined =>
+  steps(run, "inspection")[0]?.report;
+
+function traceDetails(run: Run) {
+  return h(
+    "details",
+    { class: "trace" },
+    h("summary", {}, `Trace of the run: ${run.trace.length} steps`),
+    traceView(run.trace),
+  );
+}
+
 /** Everything under the heading of the panel. */
 export function panelView(run: Run, world: World, actions: Actions) {
-  const { plan, impact, verdict } = run.review;
+  const report = inspectionOf(run);
+  const conclusion = report
+    ? [
+        h(
+          "p",
+          { class: "conclusion" },
+          h("strong", {}, "Inspection before planning: "),
+          report.conclusion,
+        ),
+      ]
+    : [];
+  const full = report ? inspectionView(report, run.before) : [];
+  return run.outcome.kind === "plan"
+    ? planView(run, run.outcome.review, world, actions, { conclusion, full })
+    : [...answerView(run.outcome), ...conclusion, ...full, traceDetails(run)];
+}
+
+function answerView(answer: Exclude<RunOutcome, { kind: "plan" }>) {
+  if (answer.kind === "question") {
+    return [
+      h(
+        "p",
+        { class: "answer" },
+        "The agent asks this instead of guessing a plan. Nothing was purged.",
+      ),
+      h("p", {}, "This demo ends at the question. Choose another scenario to go on."),
+    ];
+  }
+  const found = answer.contradictedBy;
+  return [
+    h(
+      "p",
+      { class: "answer" },
+      found.length > 0
+        ? `The agent said that no purge is needed, but the inspection found a copy that is not equal in ${new Intl.ListFormat("en-GB").format(found)}. Nothing was purged.`
+        : "The agent made no plan, so there is nothing to approve. Nothing was purged.",
+    ),
+  ];
+}
+
+interface Inspected {
+  readonly conclusion: readonly Node[];
+  readonly full: readonly Node[];
+}
+
+function planView(
+  run: Run,
+  { plan, impact, verdict }: Review,
+  world: World,
+  actions: Actions,
+  inspected: Inspected,
+) {
   const { catalogue } = world;
   const done = results(run);
   const cells = ({ layer, keys, total }: LayerImpact): Cell[] => {
@@ -287,6 +459,7 @@ export function panelView(run: Run, world: World, actions: Actions) {
     ...(verdict.accepted && run.status !== "awaiting-approval"
       ? [h("p", { class: "verdict" }, "The policy had accepted this plan.")]
       : []),
+    ...inspected.conclusion,
     h(
       "p",
       { class: "plan" },
@@ -322,12 +495,8 @@ export function panelView(run: Run, world: World, actions: Actions) {
       ? [h("p", { class: "actions" }, button("Retry", actions.retry))]
       : []),
     definitions(verdict),
-    h(
-      "details",
-      { class: "trace" },
-      h("summary", {}, `Trace of the run: ${run.trace.length} steps`),
-      traceView(run.trace),
-    ),
+    ...inspected.full,
+    traceDetails(run),
   ];
 }
 
@@ -335,6 +504,15 @@ function describeStep(step: TraceStep): [title: string, detail: string] {
   switch (step.kind) {
     case "request":
       return ["Request", `${step.text} Content changed: ${list(step.changed)}.`];
+    case "inspection":
+      return ["Inspection", `${step.report.url}. ${inspectionDetail(step.report)}`];
+    case "no-purge":
+      return [
+        "No purge needed",
+        `${step.reason}${step.contradictedBy.length ? ` Contradicted by the inspection: ${step.contradictedBy.join(", ")}.` : ""}`,
+      ];
+    case "question":
+      return ["Question", step.question];
     case "mcp-call":
       return ["MCP call", `${step.tool} ${JSON.stringify(step.args)}`];
     case "plan":
@@ -375,6 +553,12 @@ function describeStep(step: TraceStep): [title: string, detail: string] {
       return unknownStep(step);
   }
 }
+
+/** The whole report in one line, for the trace. */
+const inspectionDetail = (report: InspectionReport): string =>
+  report.known
+    ? [report.conclusion, ...report.footprint, ...report.limits].join(" ")
+    : report.conclusion;
 
 function unknownStep(step: never): never {
   throw new Error(`Unknown trace step: ${JSON.stringify(step)}`);

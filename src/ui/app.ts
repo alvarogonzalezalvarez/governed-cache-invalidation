@@ -14,6 +14,12 @@ const STEPS = [
   ["Verification", "proves"],
 ] as const;
 
+/** A scenario that looks wrong names a page, which is inspected first. */
+const GROUPS = [
+  ["changed", "Something changed"],
+  ["wrong", "Something looks wrong"],
+] as const;
+
 /** The kinds of object in the shop, by the start of their key. */
 const KINDS = [
   ["product:", "product pages"],
@@ -126,7 +132,7 @@ export function mount(root: Element): void {
         });
     });
     element.setAttribute("aria-pressed", "false");
-    return { element };
+    return { element, group: request.url === undefined ? "changed" : "wrong" };
   });
 
   const { catalogue, layers } = session.world;
@@ -163,12 +169,17 @@ export function mount(root: Element): void {
       h(
         "section",
         { class: "choose", "aria-labelledby": "choose" },
-        h("h2", { id: "choose" }, "Choose a change to the shop"),
-        h(
-          "ul",
-          { class: "scenarios" },
-          scenarios.map(({ element }) => h("li", {}, element)),
-        ),
+        h("h2", { id: "choose" }, "Choose a scenario"),
+        GROUPS.map(([group, title]) => [
+          h("h3", { id: group }, title),
+          h(
+            "ul",
+            { class: "scenarios", "aria-labelledby": group },
+            scenarios
+              .filter((scenario) => scenario.group === group)
+              .map(({ element }) => h("li", {}, element)),
+          ),
+        ]).flat(),
         h(
           "p",
           { class: "option" },

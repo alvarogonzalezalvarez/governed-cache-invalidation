@@ -67,7 +67,7 @@ function compare(body: Body, fresh: Body): Compared {
 }
 
 const plural = (fields: readonly string[]): string =>
-  `the ${fields.length === 1 ? "field" : "fields"} ${inWords(fields)}`;
+  `the ${fields.length === 1 ? "field" : "fields"} ${inWords(fields.map((field) => `“${field}”`))}`;
 
 /** How copies that share a comparison compare, as the end of a sentence about them. */
 function verdict({ comparison, different, missing }: Compared, many = false): string {

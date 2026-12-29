@@ -19,7 +19,17 @@ export const RENAME = /new name/;
 export const VAT = /every Spanish price/;
 export const FOOTER = /legal footer/;
 export const CHECKOUT = /checkout page/;
-export const SCENARIOS = [PRICE, RENAME, VAT, FOOTER, CHECKOUT];
+export const OLD_NAME = /still shows the old name/;
+export const SIZE_GUIDE = /new size guide/;
+/** Scenarios that end in a plan. */
+export const SCENARIOS = [PRICE, RENAME, VAT, FOOTER, CHECKOUT, OLD_NAME, SIZE_GUIDE];
+export const CHECK = /out of date/;
+export const SOME_PRICE = /^A product has a new price/;
+/** Scenarios that end without one, and what their heading says. */
+export const UNPLANNED = [
+  { scenario: CHECK, heading: "No purge needed. Every copy equals the fresh answer." },
+  { scenario: SOME_PRICE, heading: "Which product has a new price?" },
+] as const;
 
 export const SIZES = [
   { width: 1280, height: 800 },
@@ -37,8 +47,16 @@ export const trace = (page: Page) => panel(page).locator(".trace li");
 export const failNext = (page: Page, layer: string) =>
   page.getByLabel("Make a layer fail once").selectOption(layer);
 
-/** Chooses a scenario and waits for its plan. */
-export async function choose(page: Page, text: RegExp): Promise<void> {
+export const inspection = (page: Page) =>
+  panel(page).getByRole("region", { name: /^Inspection of/ });
+export const copies = (page: Page) => inspection(page).locator(".copies > li");
+
+/** Chooses a scenario and waits for its plan, or for the given heading. */
+export async function choose(
+  page: Page,
+  text: RegExp,
+  heading: RegExp | string = /policy/,
+): Promise<void> {
   const scenario = page.getByRole("button", { name: text });
   // Marks what the panel shows now, so that the plan of a previous run cannot pass for the new one.
   const previous = panel(page).locator("[data-previous]");
@@ -48,7 +66,7 @@ export async function choose(page: Page, text: RegExp): Promise<void> {
   await scenario.click();
   await expect(scenario).toHaveAttribute("aria-pressed", "true");
   await expect(previous).toHaveCount(0);
-  await expect(outcome(page)).toContainText(/policy/);
+  await expect(outcome(page)).toContainText(heading);
 }
 
 /** The whole element is inside the window, without scrolling first. */

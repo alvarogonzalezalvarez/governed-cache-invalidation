@@ -1,17 +1,32 @@
+import * as z from "zod";
 import { createFakePlanner } from "../agent/fake-planner.ts";
-import type { Planner } from "../agent/planner.ts";
+import type { Planner, PlannerAnswer } from "../agent/planner.ts";
 import { changeContent } from "../domain/catalogue.ts";
 import { Executor, type Approval } from "../domain/executor.ts";
-import type { LayerName } from "../domain/layers.ts";
+import { placeName, unequalCopies, type InspectionReport } from "../domain/inspection.ts";
+import type { LayerName, Layers } from "../domain/layers.ts";
 import { refill } from "../domain/refill.ts";
-import { REQUESTS } from "../domain/requests.ts";
+import { changedBy, REQUESTS } from "../domain/requests.ts";
 import { review, type Review } from "../domain/review.ts";
 import type { TraceStep } from "../domain/trace.ts";
 import { findStale } from "../domain/verification.ts";
 import { createWorld, type World } from "../domain/world.ts";
 import { connectClient, createServer } from "../mcp/server.ts";
 
+/** A planner may be a model, so its answer is checked before anything uses it. */
+const ANSWER: z.ZodType<PlannerAnswer> = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("plan"),
+    plan: z.object({ tags: z.array(z.string().min(1)).min(1), layerOrder: z.array(z.string()) }),
+  }),
+  z.object({ kind: z.literal("no-purge"), reason: z.string().trim().min(1) }),
+  z.object({ kind: z.literal("question"), question: z.string().trim().min(1) }),
+]);
+
 export type RunStatus =
+  | "no-purge"
+  | "contradicted"
+  | "question"
   | "awaiting-approval"
   | "blocked"
   | "declined"
@@ -19,9 +34,21 @@ export type RunStatus =
   | "partial-failure"
   | "completed";
 
+export type RunOutcome =
+  | { readonly kind: "plan"; readonly review: Review }
+  | {
+      readonly kind: "no-purge";
+      readonly reason: string;
+      /** The copies that the inspection found different or incomplete, in words. */
+      readonly contradictedBy: readonly string[];
+    }
+  | { readonly kind: "question"; readonly question: string };
+
 export interface Run {
   status: RunStatus;
-  readonly review: Review;
+  readonly outcome: RunOutcome;
+  /** What happened before the run, when the scenario has a prepared starting state. */
+  readonly before?: string;
   readonly trace: TraceStep[];
 }
 
@@ -46,38 +73,57 @@ export class Session {
     return this.#run;
   }
 
-  /** Discards the previous run and starts another one on a clean shop with full caches. */
+  /** Discards the previous run and starts another one on the starting state of its request. */
   async start(requestId: string): Promise<Run> {
     const request = REQUESTS.find((candidate) => candidate.id === requestId);
     if (!request) throw new Error(`Unknown request: ${requestId}`);
-    const world = createWorld();
+    this.#reset(createWorld(undefined, request.past?.events));
+    const { catalogue, layers, inspector } = this.#world;
+    changeContent(catalogue, request.changes?.(catalogue) ?? [], request.edit);
+
+    const { id, text, url } = request;
+    const trace: TraceStep[] = [
+      { kind: "request", id, text, changed: changedBy(request, catalogue) },
+    ];
+    const report = url === undefined ? undefined : inspector.inspect(url);
+    if (report) trace.push({ kind: "inspection", report });
+
+    let answer: PlannerAnswer;
+    try {
+      const client = await connectClient(createServer(layers, report), (tool, args) => {
+        trace.push({ kind: "mcp-call", tool, args });
+      });
+      answer = ANSWER.parse(
+        await this.#planner.plan({ id, text }, client).finally(() => client.close()),
+      );
+    } catch (error) {
+      // The content change and the inspection came first, so a failure leaves a clean shop.
+      this.#reset(createWorld());
+      throw error;
+    }
+
+    const outcome = conclude(layers, answer, report);
+    if (outcome.kind === "plan") {
+      const { plan, verdict, impact } = outcome.review;
+      trace.push({ kind: "plan", plan }, { kind: "policy", verdict, impact });
+    } else {
+      trace.push(outcome);
+    }
+    this.#run = {
+      status: startStatus(outcome),
+      outcome,
+      ...(request.past && { before: request.past.text }),
+      trace,
+    };
+    return this.#run;
+  }
+
+  #reset(world: World): void {
     this.#world = world;
     this.#executor = new Executor(world.layers);
     this.#run = undefined;
     this.#approval = undefined;
     this.#attempt = 0;
-    const changed = request.changes?.(world.catalogue) ?? [];
-
-    const { id, text } = request;
-    const trace: TraceStep[] = [{ kind: "request", id, text, changed }];
-    const client = await connectClient(createServer(world.layers), (tool, args) => {
-      trace.push({ kind: "mcp-call", tool, args });
-    });
-    const plan = await this.#planner.plan({ id, text }, client).finally(() => client.close());
-    // Changed only once there is a plan, so that a planner failure leaves the shop as it was.
-    changeContent(world.catalogue, changed, request.edit);
-
-    const shown = review(world.layers, plan);
-    trace.push(
-      { kind: "plan", plan: shown.plan },
-      { kind: "policy", verdict: shown.verdict, impact: shown.impact },
-    );
-    this.#run = {
-      status: shown.verdict.accepted ? "awaiting-approval" : "blocked",
-      review: shown,
-      trace,
-    };
-    return this.#run;
   }
 
   /** The human says no. */
@@ -90,8 +136,9 @@ export class Session {
   /** The human says yes to the plan on screen. */
   approve(failing?: LayerName): void {
     const run = this.#expect("awaiting-approval");
+    if (run.outcome.kind !== "plan") throw new Error("There is no plan to approve.");
     try {
-      this.#approval = this.#executor.approve(run.review);
+      this.#approval = this.#executor.approve(run.outcome.review);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       run.trace.push({ kind: "approval", decision: "refused", reason });
@@ -135,4 +182,23 @@ export class Session {
     if (this.#run?.status !== status) throw new Error(`There is no plan ${status}.`);
     return this.#run;
   }
+}
+
+/** What the answer means for the run. The planner's word is compared with the inspection. */
+function conclude(
+  layers: Layers,
+  answer: PlannerAnswer,
+  report: InspectionReport | undefined,
+): RunOutcome {
+  if (answer.kind === "plan") return { kind: "plan", review: review(layers, answer.plan) };
+  if (answer.kind === "question") return answer;
+  return { ...answer, contradictedBy: report ? unequalCopies(report).map(placeName) : [] };
+}
+
+function startStatus(outcome: RunOutcome): RunStatus {
+  if (outcome.kind === "plan") {
+    return outcome.review.verdict.accepted ? "awaiting-approval" : "blocked";
+  }
+  if (outcome.kind === "question") return "question";
+  return outcome.contradictedBy.length > 0 ? "contradicted" : "no-purge";
 }

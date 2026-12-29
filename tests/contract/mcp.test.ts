@@ -16,13 +16,14 @@ const allTags = [
 ];
 
 describe("tool surface", () => {
-  it("offers the three read and plan tools and no execution tool", async () => {
+  it("offers the four read and plan tools and no execution tool", async () => {
     const { client } = await setup();
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).toSorted()).toEqual([
       "estimate_blast_radius",
       "inspect_tag",
       "plan_invalidation",
+      "read_inspection",
     ]);
     expect(tools.every((tool) => tool.annotations?.readOnlyHint)).toBe(true);
   });
@@ -62,11 +63,44 @@ describe("planning does not mutate", () => {
   );
 });
 
+describe("reading the inspection", () => {
+  const url = "/es/product/108";
+
+  it("returns the report that the application made, and mutates nothing", async () => {
+    const world = createWorld();
+    const report = world.inspector.inspect(url);
+    const client = await connectClient(createServer(world.layers, report));
+    // Ids included: a copy stored again would have a new one.
+    const held = () =>
+      JSON.stringify([
+        world.layers.akamai.contents(),
+        ...world.layers.varnish.nodes.map((node) => node.contents()),
+        world.layers.redis.contents(),
+      ]);
+    const before = held();
+    for (let i = 0; i < 3; i += 1) {
+      const result = await client.callTool({ name: "read_inspection", arguments: {} });
+      expect(result.structuredContent).toEqual({ inspected: true, report });
+    }
+    expect(held()).toBe(before);
+  });
+
+  it("says that there is none, and does not start one", async () => {
+    const { world, client } = await setup();
+    const layers = fingerprint(world.layers);
+    const result = await client.callTool({ name: "read_inspection", arguments: { url } });
+    expect(result.structuredContent).toMatchObject({ inspected: false });
+    expect(result.structuredContent).not.toHaveProperty("report");
+    expect(fingerprint(world.layers)).toBe(layers);
+  });
+});
+
 describe("fake planner", () => {
   it("plans through the MCP client, in the same way every time", async () => {
     const { client, calls } = await setup();
     const request = { id: "price-101", text: "The price of product 101 changed." };
-    const plan = await createFakePlanner().plan(request, client);
+    const answer = await createFakePlanner().plan(request, client);
+    const plan = answer.kind === "plan" ? answer.plan : answer;
     expect(plan).toEqual({ tags: ["product:101"], layerOrder: ["redis", "varnish", "akamai"] });
     expect(calls).toEqual(["inspect_tag", "estimate_blast_radius", "plan_invalidation"]);
   });

@@ -2,6 +2,7 @@ import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { Client } from "@modelcontextprotocol/client";
 import * as z from "zod";
 import { blastRadius } from "../domain/blast-radius.ts";
+import type { InspectionReport } from "../domain/inspection.ts";
 import { LAYER_ORDER, type ReadonlyLayers } from "../domain/layers.ts";
 
 export type ToolCallListener = (tool: string, args: Readonly<Record<string, unknown>>) => void;
@@ -19,8 +20,11 @@ const reply = (value: Record<string, unknown>) => ({
   structuredContent: value,
 });
 
-/** The agent's whole tool surface. Every tool reads; none changes a layer or the catalogue. */
-export function createServer(layers: ReadonlyLayers): McpServer {
+/**
+ * The agent's whole tool surface. Every tool reads; none changes a layer or the catalogue.
+ * `inspection` is the finished report of this run, if the application made one.
+ */
+export function createServer(layers: ReadonlyLayers, inspection?: InspectionReport): McpServer {
   const server = new McpServer({ name: "cache-governance", version: "1.0.0" });
   const readOnly = { readOnlyHint: true };
 
@@ -65,6 +69,23 @@ export function createServer(layers: ReadonlyLayers): McpServer {
         layerOrder: args.layerOrder,
         impact: blastRadius(layers, args.tags),
       });
+    },
+  );
+
+  server.registerTool(
+    "read_inspection",
+    {
+      description:
+        "Read the report of the inspection that was made before planning, if there was one: what each cache held for a URL, and how it compares with a fresh answer. It inspects nothing.",
+      inputSchema: z.object({}),
+      annotations: readOnly,
+    },
+    () => {
+      return reply(
+        inspection
+          ? { inspected: true, report: inspection }
+          : { inspected: false, message: "The request names no URL, so nothing was inspected." },
+      );
     },
   );
 

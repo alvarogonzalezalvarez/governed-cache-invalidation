@@ -4,7 +4,7 @@ import type { LayerName } from "../../src/domain/layers.ts";
 import type { TraceStep } from "../../src/domain/trace.ts";
 import { findStale } from "../../src/domain/verification.ts";
 import { Session, type RunStatus } from "../../src/ui/session.ts";
-import { measure, residual, type Metrics } from "./metrics.ts";
+import { answerOf, measure, planOf, residual, type Metrics } from "./metrics.ts";
 
 interface Scenario {
   readonly name: string;
@@ -23,6 +23,9 @@ const planned = ["request", "mcp-call", "mcp-call", "mcp-call", "plan", "policy"
 const attempt = ["execution", "verification"] as const;
 const refilled = ["refill", "verification"] as const;
 const executed = [...planned, "approval", ...attempt, ...refilled] as const;
+
+/** With an inspection, which the agent reads with one more call. */
+const inspected = ["request", "inspection", "mcp-call", ...executed.slice(1)] as const;
 
 const SCENARIOS: readonly Scenario[] = [
   {
@@ -76,7 +79,46 @@ const SCENARIOS: readonly Scenario[] = [
     metrics: { precision: 1, unnecessary: 0, stale: 0, staleAfterRefill: 0 },
     steps: [...planned, "approval", ...attempt, ...attempt, ...refilled],
   },
+  {
+    name: "old copy in one node",
+    request: "old-name-108",
+    status: "completed",
+    tags: ["product:108"],
+    rules: [],
+    staleIn: [],
+    metrics: { precision: 1, unnecessary: 0, stale: 0, staleAfterRefill: 0 },
+    steps: inspected,
+  },
+  {
+    name: "missing field",
+    request: "size-guide-114",
+    status: "completed",
+    tags: ["product:114"],
+    rules: [],
+    staleIn: [],
+    // Three objects in each of the three layers, of which only the page had changed.
+    metrics: { precision: 1 / 3, unnecessary: 6, stale: 0, staleAfterRefill: 0 },
+    steps: inspected,
+  },
 ];
+
+/** The requests that end without a plan, and what each eval reports. */
+const ANSWERS = [
+  {
+    name: "copies of an earlier inspection",
+    request: "check-120",
+    status: "no-purge",
+    outcome: "no purge needed",
+    steps: ["request", "inspection", "mcp-call", "no-purge"],
+  },
+  {
+    name: "question to the visitor",
+    request: "some-price",
+    status: "question",
+    outcome: "question",
+    steps: ["request", "mcp-call", "question"],
+  },
+] as const;
 
 describe.each(SCENARIOS)("eval: $name", (scenario) => {
   it("behaves and measures as expected", async () => {
@@ -107,10 +149,10 @@ describe.each(SCENARIOS)("eval: $name", (scenario) => {
       .soft(metrics.staleAfterRefill, label("stale content after the refill"))
       .toBe(scenario.metrics.staleAfterRefill);
     expect.soft(run.status, label("status")).toBe(scenario.status);
-    expect.soft(run.review.plan.tags, label("plan")).toEqual(scenario.tags);
+    expect.soft(planOf(run).plan.tags, label("plan")).toEqual(scenario.tags);
     expect
       .soft(
-        [...new Set(run.review.verdict.violations.map((violation) => violation.rule))],
+        [...new Set(planOf(run).verdict.violations.map((violation) => violation.rule))],
         label("policy verdict"),
       )
       .toEqual(scenario.rules);
@@ -129,7 +171,31 @@ describe.each(SCENARIOS)("eval: $name", (scenario) => {
   });
 });
 
+describe.each(ANSWERS)("eval: $name", (scenario) => {
+  it("ends without a plan and reports its outcome", async () => {
+    const label = (what: string) => `${scenario.name}: ${what} regressed`;
+    const run = await new Session().start(scenario.request);
+    const answer = answerOf(run);
+    console.info(`eval ${scenario.name}: ${JSON.stringify(answer)}`);
+    expect.soft(answer, label("outcome")).toEqual({ outcome: scenario.outcome });
+    expect.soft(run.status, label("status")).toBe(scenario.status);
+    expect
+      .soft(
+        run.trace.map((step) => step.kind),
+        label("trace"),
+      )
+      .toEqual(scenario.steps);
+  });
+});
+
 describe("eval metrics", () => {
+  it("count 3 affected objects in each layer when only the page of product 114 changed", async () => {
+    const run = await new Session().start("size-guide-114");
+    const request = run.trace.find((step) => step.kind === "request");
+    expect(request?.changed).toEqual(["product:114"]);
+    expect(planOf(run).impact.map(({ keys }) => keys.length)).toEqual([3, 3, 3]);
+  });
+
   it("detect a plan that purges more than the change needs", async () => {
     const planner = createFakePlanner({ "price-101": ["product:101", "product:102"] });
     const session = new Session(planner);

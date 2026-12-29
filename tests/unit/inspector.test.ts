@@ -140,7 +140,7 @@ describe("comparison with the fresh answer", () => {
       expect(compared).toEqual({ comparison: "different", different: ["name"], missing: [] });
     }
     expect(report.conclusion).toBe(
-      `The CDN (Akamai) and Varnish node ${unequal[1]?.node} are different in the field name. Varnish node ${3 - (unequal[1]?.node ?? 0)} and Redis equal the fresh answer.`,
+      `The CDN (Akamai) and Varnish node ${unequal[1]?.node} are different in the field “name”. Varnish node ${3 - (unequal[1]?.node ?? 0)} and Redis equal the fresh answer.`,
     );
   });
 
@@ -155,7 +155,7 @@ describe("comparison with the fresh answer", () => {
       });
     }
     expect(report.conclusion).toBe(
-      "The CDN (Akamai), Varnish node 1, Varnish node 2 and Redis are incomplete: they lack the field sizeGuide.",
+      "The CDN (Akamai), Varnish node 1, Varnish node 2 and Redis are incomplete: they lack the field “sizeGuide”.",
     );
   });
 
@@ -169,7 +169,7 @@ describe("comparison with the fresh answer", () => {
       different: ["name"],
       missing: ["sizeGuide"],
     });
-    expect(report.conclusion).toContain("in the field name, and they lack the field sizeGuide");
+    expect(report.conclusion).toContain("in the field “name”, and they lack the field “sizeGuide”");
   });
 });
 
@@ -179,7 +179,7 @@ describe("footprint", () => {
     const stored = varnish(report).filter(({ before }) => !before);
     expect(stored).toHaveLength(1);
     expect(report.footprint).toEqual([
-      `This inspection stored a copy in Varnish node ${stored[0]?.node}, which held none. The copy is incomplete: it lacks the field sizeGuide.`,
+      `This inspection stored a copy in Varnish node ${stored[0]?.node}, which held none. The copy is incomplete: it lacks the field “sizeGuide”.`,
     ]);
   });
 
