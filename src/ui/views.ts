@@ -412,6 +412,7 @@ function inspectionView(
   id: string,
   { previous, chosen }: Inspections,
   cause: SpreadCause | undefined,
+  spreadAny: boolean,
   before: string | undefined,
 ) {
   const isChosen = report === chosen?.report;
@@ -425,7 +426,7 @@ function inspectionView(
         : h("strong", {}, title),
       report.conclusion,
     ),
-    isChosen && chosenView(chosen, cause),
+    isChosen && chosenView(chosen, cause, spreadAny),
     !isChosen &&
       cause &&
       h("p", { class: "cause" }, "This page is still stale because ", ...causeText(cause), "."),
@@ -469,13 +470,15 @@ const REPORT_PARTS = "the inspection: copies, footprint and limits";
 function inspectionsView(run: Run, world: World, inspections: Inspections) {
   const { previous, chosen } = inspections;
   const reports = currentReports(inspections);
+  const spreadAny = results(run).some(({ stale }) => stale.some((key) => causeOf(run, world, key)));
   return [
     ...reports.map((report, i) =>
       inspectionView(
         report,
         i === 0 ? "inspection" : `inspection-${i + 1}`,
         inspections,
-        causeOf(run, world, report),
+        causeOf(run, world, keyOf(report.url)),
+        spreadAny,
         run.before,
       ),
     ),
@@ -554,9 +557,8 @@ function chosenOf(run: Run, report: InspectionReport): Chosen {
 }
 
 /** Why the object of a report is stale, when the refill spread an old copy of it. */
-function causeOf(run: Run, world: World, { url }: InspectionReport): SpreadCause | undefined {
+function causeOf(run: Run, world: World, key: string | undefined): SpreadCause | undefined {
   const refilled = steps(run, "refill").at(-1)?.stored;
-  const key = keyOf(url);
   if (!refilled || key === undefined || run.outcome.kind !== "plan") return undefined;
   return spreadCause(refilled, key, world, run.outcome.review.plan.tags);
 }
@@ -570,10 +572,12 @@ function causeText({ from, lacks }: SpreadCause) {
   return [`${spread}, which lacks the ${tagWord(lacks)} `, ...tags];
 }
 
-function chosenView({ others }: Chosen, cause: SpreadCause | undefined) {
-  const reason = cause
-    ? causeText(cause)
-    : ["it is still stale and the refill spread no other object"];
+/** `spreadAny` tells whether the refill spread an old copy of any object. */
+function chosenView({ others }: Chosen, cause: SpreadCause | undefined, spreadAny: boolean) {
+  const notSpread = spreadAny
+    ? "it is still stale"
+    : "it is still stale and the refill spread no other object";
+  const reason = cause ? causeText(cause) : [notSpread];
   const rest = ` ${others} other stale ${others === 1 ? "object remains" : "objects remain"}.`;
   return h(
     "p",

@@ -188,6 +188,21 @@ describe("the cause in the summary", () => {
     expect(ofClass("cause")).toEqual([]);
   });
 
+  it("does not deny that the refill spread another object", async () => {
+    // Akamai gets a fresh copy of the page from one node, and an old one of the listing.
+    const { ofClass, text } = await altered("rename-103", "edge-only", ({ varnish, akamai }) => {
+      varnish.nodes.forEach((node, i) => {
+        node.store("listing:shoes", 1, []);
+        node.store("product:103", i === 1 ? 1 : 2, []);
+      });
+      for (const key of ["product:103", "listing:shoes"]) akamai.store(key, 1, ["edge-only"]);
+    });
+    expect(text).toContain("Varnish kept an old copy of “Category listing: shoes”");
+    expect(ofClass("chosen")).toEqual([
+      "This object was inspected because it is still stale. 2 other stale objects remain.",
+    ]);
+  });
+
   it("comes after the conclusion and before the number of the others", async () => {
     const { find } = await panel("legal-footer", "product:103");
     const [conclusion, cause] = find("inspection")[0]?.children ?? [];
