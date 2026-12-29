@@ -15,13 +15,13 @@ Each task names the check that proves it is done. ADR 0003 is accepted.
 
 ## 3. Planner and MCP
 
-- [ ] 3.1 Add `read_inspection` to the MCP server. Check: the contract test lists four tools, and layers and nodes are identical after calling it.
-- [ ] 3.2 Return an outcome from the planner, run the inspection before it, and extend the trace (D7). Check: session tests for the three outcomes, the contradiction and a planner failure.
-- [ ] 3.3 Teach the fake the four new requests and add their evals. Check: `pnpm test` runs nine eval scenarios, and only the assertions of D8 changed.
+- [x] 3.1 Add `read_inspection` to the MCP server. Check: the contract test lists four tools, and layers and nodes are identical after calling it.
+- [x] 3.2 Return an outcome from the planner, run the inspection before it, and extend the trace (D7). Check: session tests for the three outcomes, the contradiction and a planner failure.
+- [x] 3.3 Teach the fake the four new requests and add their evals. Check: `pnpm test` runs nine eval scenarios, and only the assertions of D8 changed.
 
 ## 4. Interface
 
-- [ ] 4.1 Show the report, the two endings without a plan, and the scenarios in two groups. Check: a browser test per new or changed scenario of `demo-interface`, including 320 and 390 pixels, both colour schemes and the keyboard.
+- [x] 4.1 Show the report, the two endings without a plan, and the scenarios in two groups. Check: a browser test per new or changed scenario of `demo-interface`, including 320 and 390 pixels, both colour schemes and the keyboard.
 - [ ] 4.2 Stop and show the author screenshots of `old-name-108`, `check-120` and `some-price` on a phone and on a desktop. Check: the author accepts them.
 
 ## 5. Close
