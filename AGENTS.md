@@ -32,7 +32,7 @@ Demo of governed cache invalidation by tags: an agent plans over MCP, a determin
 4. While working, run only the affected checks. Run `pnpm verify` at the end. After two failed attempts with the same cause, stop and report.
 5. A reviewer with a clean context checks every scenario of the spec, without editing. Fix the confirmed findings. Archive the change only when every task is ticked.
 
-Do what was asked; list other improvements instead of making them. Structural decisions need an ADR in `docs/adr/`; replace an accepted ADR with a new one instead of rewriting its decision.
+Do what was asked; list other improvements instead of making them. Structural decisions need an ADR in `docs/adr/`; never rewrite the decision of an accepted one. If the decision changes, a new ADR replaces it. If only a detail changes, a new ADR amends it, and only the header of the old one is edited (`amends`, `amended-by`).
 
 Never weaken, skip or delete a test, lint rule or spec scenario to get a passing run.
 

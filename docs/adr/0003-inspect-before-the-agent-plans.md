@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-29
 decision-makers: Álvaro González Álvarez
+amended-by: 0004
 ---
 
 # Inspect the caches before the agent plans, not as one of its tools
