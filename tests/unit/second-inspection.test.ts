@@ -238,6 +238,25 @@ describe("inspection of a stale object", () => {
     ]);
   });
 
+  it("stays out of reach of the agent when the request names no URL", async () => {
+    const fake = createFakePlanner();
+    let kept: Client | undefined;
+    let read: unknown;
+    const session = new Session({
+      async plan(request, client) {
+        kept = client;
+        read = await client.callTool({ name: "read_inspection", arguments: {} });
+        return fake.plan(request, client);
+      },
+    });
+    const run = await session.start("rename-103");
+    session.approve();
+    expect(urls(run)).toEqual(["/es/category/shoes"]);
+    expect(read).toBeDefined();
+    expect(JSON.stringify(read)).not.toContain("/es/category/shoes");
+    await expect(kept?.callTool({ name: "read_inspection", arguments: {} })).rejects.toThrow();
+  });
+
   it("makes no MCP call after the approval", async () => {
     for (const run of [await completed("rename-103"), await changedWhileWaiting()]) {
       const approval = run.trace.findIndex(({ kind }) => kind === "approval");
