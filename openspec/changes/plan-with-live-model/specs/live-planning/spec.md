@@ -22,7 +22,7 @@ The fake SHALL be the default planner. A live run SHALL start only when the visi
 
 ### Requirement: Text of the request
 
-In a live run the visitor SHALL be able to edit the text of the scenario, from 1 to 300 characters. The content change and the starting state SHALL stay those of the scenario, and the page SHALL say so. The URL that is inspected SHALL be that of the scenario.
+In a live run the visitor SHALL be able to edit the text of the scenario, from 1 to 300 characters. The content change and the starting state SHALL stay those of the scenario, and the page SHALL say so. The URL that is inspected before the agent plans SHALL be that of the scenario.
 
 #### Scenario: Text out of range
 
