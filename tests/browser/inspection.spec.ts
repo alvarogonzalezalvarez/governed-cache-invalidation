@@ -80,6 +80,10 @@ test("a prepared scenario says what happened before, and runs the same twice", a
     await expect(inspection(page)).toContainText("Before this run: ");
     const earlier = copies(page).filter({ hasText: "Stored by an earlier inspection." });
     await expect(earlier.filter({ hasText: "Varnish node" })).toHaveCount(2);
+    // Newer than that inspection, so its log does not have it.
+    await expect(copies(page).filter({ hasText: "Akamai" })).toContainText(
+      "Not stored by an inspection.",
+    );
     await expect(earlier.filter({ hasText: "Age 2 h of 12 h, 10 h left." })).toHaveCount(2);
   }
   await choose(page, PRICE);

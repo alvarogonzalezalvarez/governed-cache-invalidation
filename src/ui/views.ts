@@ -294,7 +294,7 @@ function duration(seconds: number): string {
 const ORIGINS = {
   "this-inspection": "Not cached before. This inspection stored the copy.",
   "earlier-inspection": "Stored by an earlier inspection.",
-  unknown: "Stored before any inspection.",
+  unknown: "Not stored by an inspection.",
 } as const;
 
 function comparedText({ comparison, different, missing }: Compared): string {
