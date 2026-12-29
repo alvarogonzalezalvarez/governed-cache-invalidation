@@ -12,13 +12,14 @@ Each task names the check that proves it is done. Tasks marked **Author** need t
 ## 2. Live planner
 
 - [ ] 2.1 Write the planner that joins the proxy and the MCP client, with the three endings (D2). Check: session tests with scripted answers for each ending and each reason to fail, and a contract test that the tool definitions match the MCP server.
-- [ ] 2.2 Write the Anthropic adapter and the instructions. Read the current documentation of the provider first. Check: tests on recorded shapes for tool use, refusal, output limit, schema failure and provider error; none calls the network.
+- [ ] 2.2 Write the Anthropic adapter and the instructions. Read the current documentation of the provider first. The instructions ask the model to group independent queries in one call. Check: tests on recorded shapes for tool use, with one and with several tool calls in the same answer, refusal, output limit, schema failure and provider error; none calls the network.
 - [ ] 2.3 Import rules: `src/agent/` cannot import `src/worker/`, and nothing in the browser can import a provider adapter. Check: `pnpm check:lint` fails on a temporary import of each kind.
 - [ ] 2.4 Verify an answer that no purge is needed (D9). Check: session tests with a planner that gives that answer for `price-101` and for `check-120`, a contract test that no tool returns the verification, and a browser test, with the scripted adapter, of the answer shown as wrong.
+- [ ] 2.5 Test that the text of a planner only chooses which fixed definitions the panel shows (`explain-what-is-in-view`, D3). Check: a test with an injected planner whose text uses "node" and "refill" and has HTML tags, in a run where the fake leads to neither definition, such as `some-price`. The panel gives both definitions once each, with their fixed words, and shows the text of the planner literally, without creating any element from it.
 
 ## 3. Interface
 
-- [ ] 3.1 Choice of planner (D10), text, notice, failures and cost, each in its place (D11). Check: a browser test per scenario that names the page, on a phone and on a desktop, with the scripted adapter.
+- [ ] 3.1 Choice of planner (D10), text, notice, failures and cost, each in its place (D11). Check: a browser test per scenario that names the page, on a phone and on a desktop, with the scripted adapter. The test of "Text that asks for something else" also checks the inspection after the refill when the purge does not cure the page.
 - [ ] 3.2 Stop and show the author screenshots of a finished live run, the cap reached and an unusable answer. Check: the author accepts them.
 
 ## 4. Evals
@@ -26,7 +27,7 @@ Each task names the check that proves it is done. Tasks marked **Author** need t
 - [ ] 4.1 Write the 24 cases with their references, the judge and the baseline (D7). Check: unit tests of the judge with one right and one wrong answer of each kind, and the baseline runs over the 24 cases.
 - [ ] 4.2 **Author:** review the 24 references. Check: the author accepts them before any live run.
 - [ ] 4.3 Runner with spending stop and report. Check: tests with the scripted adapter for the stop, a failed call, and a second held-out report that does not replace the first.
-- [ ] 4.4 **Author:** run the development cases. The implementer adjusts the instructions with the reports. Check: a report is committed for each run.
+- [ ] 4.4 **Author:** run the development cases. The implementer adjusts the instructions with the reports, and counts and reports how many runs end in "too many steps". Check: a report is committed for each run, with that count.
 - [ ] 4.5 **Author:** run the held-out cases once with the final instructions. Check: the report is committed, whatever its result.
 - [ ] 4.6 Test that `evals/ready.json`, when it exists, matches the deployed instructions and a passing report (D8). Check: the test fails when one character of the instructions changes.
 
