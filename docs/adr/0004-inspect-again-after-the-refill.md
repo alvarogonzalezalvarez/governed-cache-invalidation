@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-29
 decision-makers: Álvaro González Álvarez
 amends: 0003
