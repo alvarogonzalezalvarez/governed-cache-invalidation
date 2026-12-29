@@ -12,7 +12,7 @@ import { LAYER_ORDER, type LayerName, type Layers } from "../domain/layers.ts";
 import { DEFAULT_POLICY, type Verdict } from "../domain/policy.ts";
 import type { Refill } from "../domain/refill.ts";
 import type { Review } from "../domain/review.ts";
-import { spreadCopies } from "../domain/stale-object.ts";
+import { spreadCause, type SpreadCause } from "../domain/stale-object.ts";
 import type { TraceStep } from "../domain/trace.ts";
 import { keyOf } from "../domain/urls.ts";
 import type { StaleObjects } from "../domain/verification.ts";
@@ -36,6 +36,7 @@ const names = (layers: readonly LayerName[]): string =>
   new Intl.ListFormat("en-GB").format(layers.map((layer) => LAYER_NAMES[layer]));
 const objects = (count: number): string => (count === 1 ? "1 object" : `${count} objects`);
 const code = (text: string) => h("code", {}, text);
+const tagWord = (tags: readonly string[]): string => (tags.length === 1 ? "tag" : "tags");
 
 const LIMIT = percent(DEFAULT_POLICY.maxBlastRadius);
 
@@ -262,24 +263,20 @@ function resultView(run: Run, world: World) {
 export function refillSentences(
   refilled: Refill,
   verified: StaleObjects,
-  { catalogue, layers: caches }: World,
+  world: World,
   planned: readonly string[],
 ): string[] {
   const stale = [...new Set(LAYER_ORDER.flatMap((layer) => verified[layer]))];
   const spread = stale.flatMap((key) => {
-    const copies = spreadCopies(refilled, key);
-    const from = copies[0]?.from;
-    if (!from) return [];
-    const { title = key, tags = [] } = catalogue.get(key) ?? {};
-    // The copy survived because it lacks the tags of the plan that the object should have.
-    const held = caches[from].copies().find((copy) => copy.key === key)?.tags ?? [];
-    const lacks = planned.filter((tag) => tags.includes(tag) && !held.includes(tag));
+    const cause = spreadCause(refilled, key, world, planned);
+    if (!cause) return [];
+    const { from, to, lacks } = cause;
+    const title = world.catalogue.get(key)?.title ?? key;
     const why =
       lacks.length > 0
-        ? `because its copy there lacks the ${lacks.length === 1 ? "tag" : "tags"} ${inWords(lacks)}`
+        ? `because its copy there lacks the ${tagWord(lacks)} ${inWords(lacks)}`
         : "which the plan did not reach there";
-    const layers = names(copies.map(({ layer }) => layer));
-    return `${LAYER_NAMES[from]} kept an old copy of “${title}”, ${why}. On the next visit, ${layers} copied it back from ${LAYER_NAMES[from]}. A tag missing in one cache is enough to undo the purge.`;
+    return `${LAYER_NAMES[from]} kept an old copy of “${title}”, ${why}. On the next visit, ${names(to)} copied it back from ${LAYER_NAMES[from]}. A tag missing in one cache is enough to undo the purge.`;
   });
   const missed = stale.length - spread.length;
   const other = spread.length > 0 ? "other " : "";
@@ -304,17 +301,41 @@ function refillView(run: Run, world: World) {
   );
 }
 
-function definitions({ violations }: Verdict) {
-  const isProtected = violations.some(({ rule }) => rule === "protected-tag");
-  return h(
-    "dl",
-    {},
-    h("dt", {}, "Blast radius"),
-    h("dd", {}, `The share of a cache that a plan would purge: the policy allows up to ${LIMIT}.`),
-    isProtected && h("dt", {}, "Protected"),
-    isProtected &&
-      h("dd", {}, "A tag that no plan may purge, because a mistake there would cost too much."),
-  );
+/** Every term that the panel uses, once each. Its reports are closed at first, so not in them. */
+function definitionsView(run: Run, inspections: Inspections | undefined) {
+  const terms: [term: string, definition: string][] = [];
+  if (run.outcome.kind === "plan") {
+    terms.push([
+      "Blast radius",
+      `The share of a cache that a plan would purge: the policy allows up to ${LIMIT}.`,
+    ]);
+    if (run.outcome.review.verdict.violations.some(({ rule }) => rule === "protected-tag")) {
+      terms.push([
+        "Protected",
+        "A tag that no plan may purge, because a mistake there would cost too much.",
+      ]);
+    }
+  }
+  if (inspections && currentReports(inspections).some(({ known }) => known)) {
+    terms.push(
+      ["Node", "One of the two Varnish servers behind a load balancer, each with its own copies."],
+      ["Fresh answer", "What the shop itself answers now, without any cache in between."],
+    );
+  }
+  if (steps(run, "refill").length > 0) {
+    terms.push([
+      "Refill",
+      "The visits after a purge that make the caches store copies again, including an old one if a cache nearer the shop still holds it.",
+    ]);
+  }
+  if (terms.length === 0) return [];
+  return [
+    h(
+      "dl",
+      {},
+      terms.flatMap(([term, definition]) => [h("dt", {}, term), h("dd", {}, definition)]),
+    ),
+  ];
 }
 
 const amount = (value: number, unit: string): string => `${value} ${unit}`;
@@ -385,39 +406,90 @@ function reportBody(report: KnownReport, before: string | undefined) {
   ];
 }
 
-/** The current reports in full. Their conclusions are shown apart, before the plan. */
-function inspectionView(inspections: Inspections, before: string | undefined) {
-  const { previous, chosen } = inspections;
-  const reports = currentReports(inspections).filter((report) => report.known);
-  const sections = reports.map((report, i) => {
-    const id = i === 0 ? "inspection" : `inspection-${i + 1}`;
-    return h(
-      "section",
-      { class: "inspection", "aria-labelledby": id },
+/** One inspection: its conclusion, why the object is stale, and the control of its report. */
+function inspectionView(
+  report: InspectionReport,
+  id: string,
+  { previous, chosen }: Inspections,
+  cause: SpreadCause | undefined,
+  before: string | undefined,
+) {
+  const isChosen = report === chosen?.report;
+  const title = previous ? "Inspection after the purge: " : "Inspection before planning: ";
+  const summary = [
+    h(
+      "p",
+      { class: "conclusion" },
+      isChosen
+        ? h("strong", {}, "Inspection of ", code(report.url), " after the purge: ")
+        : h("strong", {}, title),
+      report.conclusion,
+    ),
+    isChosen && chosenView(chosen, cause),
+    !isChosen &&
+      cause &&
+      h("p", { class: "cause" }, "This page is still stale because ", ...causeText(cause), "."),
+  ];
+  // Nothing was asked about an unknown URL, so there is no report to open.
+  if (!report.known) return h("div", { class: "inspection" }, ...summary);
+  return h(
+    "section",
+    { class: "inspection", "aria-labelledby": id },
+    ...summary,
+    h(
+      "details",
+      { class: "report" },
       h(
-        "h3",
-        { id },
-        "Inspection of ",
-        code(report.url),
-        (previous || chosen) && " after the purge",
+        "summary",
+        {},
+        // The style sheet shows one of the two, so no script has to follow the state.
+        h("span", { class: "when-closed" }, `Show ${REPORT_PARTS}`),
+        h("span", { class: "when-open" }, `Hide ${REPORT_PARTS}`),
+        h("span", { class: "unseen" }, ` for ${report.url}`),
       ),
-      reportBody(report, previous ? undefined : before),
-      i === reports.length - 1 &&
+      h(
+        "div",
+        { class: "body" },
         h(
-          "dl",
-          {},
-          h("dt", {}, "Node"),
-          h(
-            "dd",
-            {},
-            "One of the two Varnish servers behind a load balancer, each with its own copies.",
-          ),
-          h("dt", {}, "Fresh answer"),
-          h("dd", {}, "What the shop itself answers now, without any cache in between."),
+          "h3",
+          { id },
+          "Inspection of ",
+          code(report.url),
+          (previous || chosen) && " after the purge",
         ),
-    );
-  });
-  return [...sections, ...(previous?.known ? [previousView(previous, before)] : [])];
+        reportBody(report, previous ? undefined : before),
+      ),
+    ),
+  );
+}
+
+const REPORT_PARTS = "the inspection: copies, footprint and limits";
+
+/** The current inspections, what they cover, and the one that a purge has made old. */
+function inspectionsView(run: Run, world: World, inspections: Inspections) {
+  const { previous, chosen } = inspections;
+  const reports = currentReports(inspections);
+  return [
+    ...reports.map((report, i) =>
+      inspectionView(
+        report,
+        i === 0 ? "inspection" : `inspection-${i + 1}`,
+        inspections,
+        causeOf(run, world, report),
+        run.before,
+      ),
+    ),
+    ...(previous || chosen
+      ? [
+          h(
+            "p",
+            { class: "scope" },
+            `${reports.length > 1 ? "Each inspection covers one URL only." : "The inspection covers this URL only."} The verification covers every object in the caches.`,
+          ),
+        ]
+      : []),
+    ...(previous?.known ? [previousView(previous, run.before)] : []),
+  ];
 }
 
 /** The title of the collapsed report. The copies that its own inspection stored do not count. */
@@ -427,7 +499,7 @@ export function previousTitle(report: KnownReport): string {
   return `Inspection before the purge: ${unequal.length} of ${cached.length} cached copies did not match the shop`;
 }
 
-/** The report made before the plan, once there is a newer one. That one defines the terms. */
+/** The report made before the plan, once there is a newer one. */
 function previousView(report: KnownReport, before: string | undefined) {
   return h(
     "details",
@@ -440,8 +512,6 @@ function previousView(report: KnownReport, before: string | undefined) {
 /** A stale object that the request does not name, and why it was inspected. */
 interface Chosen {
   readonly report: InspectionReport;
-  /** Whether the refill spread its old copy. */
-  readonly spread: boolean;
   /** How many other objects are stale. */
   readonly others: number;
 }
@@ -475,53 +545,44 @@ export function inspectionsOf(run: Run): Inspections | undefined {
 }
 
 function chosenOf(run: Run, report: InspectionReport): Chosen {
-  const refilled = steps(run, "refill").at(-1)?.stored;
   const key = keyOf(report.url);
   const stale = new Set(results(run).flatMap((result) => result.stale));
   return {
     report,
-    spread: refilled !== undefined && key !== undefined && spreadCopies(refilled, key).length > 0,
     others: [...stale].filter((other) => other !== key).length,
   };
 }
 
-function chosenView({ spread, others }: Chosen) {
-  const reason = spread
-    ? "the refill spread its old copy"
-    : "it is still stale and the refill spread no other object";
-  const plural = others === 1 ? "object remains" : "objects remain";
-  const rest = others === 0 ? "No other stale object remains" : `${others} other stale ${plural}`;
-  return h("p", { class: "chosen" }, `This object was inspected because ${reason}. ${rest}.`);
+/** Why the object of a report is stale, when the refill spread an old copy of it. */
+function causeOf(run: Run, world: World, { url }: InspectionReport): SpreadCause | undefined {
+  const refilled = steps(run, "refill").at(-1)?.stored;
+  const key = keyOf(url);
+  if (!refilled || key === undefined || run.outcome.kind !== "plan") return undefined;
+  return spreadCause(refilled, key, world, run.outcome.review.plan.tags);
 }
 
-function conclusionView(inspections: Inspections) {
-  const { previous, chosen } = inspections;
-  const reports = currentReports(inspections);
-  const title = previous ? "Inspection after the purge: " : "Inspection before planning: ";
-  return [
-    ...reports.flatMap((report) =>
-      report === chosen?.report
-        ? [
-            h(
-              "p",
-              { class: "conclusion" },
-              h("strong", {}, "Inspection of ", code(report.url), " after the purge: "),
-              report.conclusion,
-            ),
-            chosenView(chosen),
-          ]
-        : [h("p", { class: "conclusion" }, h("strong", {}, title), report.conclusion)],
-    ),
-    ...(previous || chosen
-      ? [
-          h(
-            "p",
-            { class: "scope" },
-            `${reports.length > 1 ? "Each inspection covers one URL only." : "The inspection covers this URL only."} The verification covers every object in the caches.`,
-          ),
-        ]
-      : []),
-  ];
+function causeText({ from, lacks }: SpreadCause) {
+  const spread = `the refill spread its old copy from ${LAYER_NAMES[from]}`;
+  if (lacks.length === 0) return [spread];
+  const tags = new Intl.ListFormat("en-GB")
+    .formatToParts(lacks)
+    .map(({ type, value }) => (type === "element" ? code(value) : value));
+  return [`${spread}, which lacks the ${tagWord(lacks)} `, ...tags];
+}
+
+function chosenView({ others }: Chosen, cause: SpreadCause | undefined) {
+  const reason = cause
+    ? causeText(cause)
+    : ["it is still stale and the refill spread no other object"];
+  const rest = ` ${others} other stale ${others === 1 ? "object remains" : "objects remain"}.`;
+  return h(
+    "p",
+    { class: "chosen" },
+    "This object was inspected because ",
+    ...reason,
+    ".",
+    others > 0 && rest,
+  );
 }
 
 function traceDetails(run: Run) {
@@ -533,14 +594,35 @@ function traceDetails(run: Run) {
   );
 }
 
-/** Everything under the heading of the panel. */
+/** Everything under the heading of the panel, in the same order before and after a decision. */
 export function panelView(run: Run, world: World, actions: Actions) {
   const inspections = inspectionsOf(run);
-  const conclusion = inspections ? conclusionView(inspections) : [];
-  const full = inspections ? inspectionView(inspections, run.before) : [];
-  return run.outcome.kind === "plan"
-    ? planView(run, run.outcome.review, world, actions, { conclusion, full })
-    : [...answerView(run.outcome), ...conclusion, ...full, traceDetails(run)];
+  const inspected = inspections ? inspectionsView(run, world, inspections) : [];
+  const { outcome: answer } = run;
+  return [
+    ...(answer.kind === "plan"
+      ? [
+          ...verdictView(run, answer.review),
+          ...inspected,
+          ...planView(run, answer.review, world, actions),
+          ...resultView(run, world),
+          ...(run.status === "partial-failure"
+            ? [h("p", { class: "actions" }, button("Retry", actions.retry))]
+            : []),
+        ]
+      : [...answerView(answer), ...inspected]),
+    ...definitionsView(run, inspections),
+    traceDetails(run),
+  ];
+}
+
+/** What the policy said, when the heading does not say all of it. */
+function verdictView(run: Run, { impact, verdict }: Review) {
+  if (!verdict.accepted) return [reasonsView(verdict, impact)];
+  // Once the heading tells the result, the verdict still has to be on the page.
+  return run.status === "awaiting-approval"
+    ? []
+    : [h("p", { class: "verdict" }, "The policy had accepted this plan.")];
 }
 
 function answerView(answer: Exclude<RunOutcome, { kind: "plan" }>) {
@@ -566,18 +648,8 @@ function answerView(answer: Exclude<RunOutcome, { kind: "plan" }>) {
   ];
 }
 
-interface Inspected {
-  readonly conclusion: readonly Node[];
-  readonly full: readonly Node[];
-}
-
-function planView(
-  run: Run,
-  { plan, impact, verdict }: Review,
-  world: World,
-  actions: Actions,
-  inspected: Inspected,
-) {
+/** The plan, what it would purge, and the decision while it waits for one. */
+function planView(run: Run, { plan, impact }: Review, world: World, actions: Actions) {
   const { catalogue } = world;
   const done = results(run);
   const cells = ({ layer, keys, total }: LayerImpact): Cell[] => {
@@ -600,12 +672,6 @@ function planView(
   });
 
   return [
-    ...(verdict.accepted ? [] : [reasonsView(verdict, impact)]),
-    // Once the heading tells the result, the verdict still has to be on the page.
-    ...(verdict.accepted && run.status !== "awaiting-approval"
-      ? [h("p", { class: "verdict" }, "The policy had accepted this plan.")]
-      : []),
-    ...inspected.conclusion,
     h(
       "p",
       { class: "plan" },
@@ -636,13 +702,6 @@ function planView(
           ),
         ]
       : []),
-    ...resultView(run, world),
-    ...(run.status === "partial-failure"
-      ? [h("p", { class: "actions" }, button("Retry", actions.retry))]
-      : []),
-    definitions(verdict),
-    ...inspected.full,
-    traceDetails(run),
   ];
 }
 

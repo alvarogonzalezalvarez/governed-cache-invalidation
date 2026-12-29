@@ -301,19 +301,38 @@ code {
   color: var(--warn);
 }
 /* The inspection */
-.inspection {
+.inspection,
+.report .body {
   display: grid;
   gap: 0.6rem;
-  border-top: 1px solid var(--line);
-  padding-top: 1rem;
 }
-.previous .inspection {
-  border-top: 0;
-  padding-top: 0.5rem;
+.previous .inspection,
+.report .body {
+  padding-top: 0.6rem;
 }
-.inspection h4,
-.inspection dl {
+.inspection h4 {
   margin-top: 0.4rem;
+}
+/* The control of a report has both texts, and shows the one of its state. */
+.report[open] .when-closed,
+.report:not([open]) .when-open {
+  display: none;
+}
+.report summary {
+  color: var(--action);
+}
+.report .body {
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+/* Only for screen readers. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .copies li {
   display: grid;

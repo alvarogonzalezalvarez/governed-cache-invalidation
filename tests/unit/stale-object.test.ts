@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createCatalogue } from "../../src/domain/catalogue.ts";
-import type { Refill } from "../../src/domain/refill.ts";
-import { chooseStale } from "../../src/domain/stale-object.ts";
+import { refill, type Refill } from "../../src/domain/refill.ts";
+import { REQUESTS } from "../../src/domain/requests.ts";
+import { chooseStale, spreadCause } from "../../src/domain/stale-object.ts";
 import type { StaleObjects } from "../../src/domain/verification.ts";
+import { createWorld } from "../../src/domain/world.ts";
 
 const catalogue = createCatalogue();
 const NOTHING = { redis: [], varnish: [], akamai: [] };
@@ -55,5 +57,32 @@ describe("choice of the stale object", () => {
 
   it("finds an object that is stale in one layer only", () => {
     expect(chooseStale(catalogue, { ...NOTHING, akamai: ["checkout"] }, NOTHING)).toBe("checkout");
+  });
+});
+
+describe("cause of a stale object", () => {
+  const PAGE = "product:108";
+  const events = REQUESTS.find(({ id }) => id === "old-name-108")?.past?.events;
+
+  /** One Varnish node holds an old copy of the page, and the other a fresh one. */
+  const afterEdgePurge = (node: 0 | 1) => {
+    const world = createWorld(undefined, events, () => node);
+    world.layers.akamai.purge(PAGE);
+    return { world, stored: refill(world.catalogue, world.layers, [PAGE]) };
+  };
+
+  it("is the old copy that the refill found in Varnish", () => {
+    const { world, stored } = afterEdgePurge(1);
+    expect(spreadCause(stored, PAGE, world, [PAGE])).toEqual({
+      from: "varnish",
+      to: ["akamai"],
+      lacks: [],
+    });
+  });
+
+  it("is not a fresh copy that spread while an old one stays in the other node", () => {
+    const { world, stored } = afterEdgePurge(0);
+    expect(stored.akamai).toEqual([{ key: PAGE, from: "varnish" }]);
+    expect(spreadCause(stored, PAGE, world, [PAGE])).toBeUndefined();
   });
 });

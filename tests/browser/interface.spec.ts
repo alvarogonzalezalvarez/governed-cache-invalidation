@@ -10,6 +10,7 @@ import {
   impact,
   objects,
   OLD_NAME,
+  openReport,
   outcome,
   panel,
   PRICE,
@@ -51,22 +52,49 @@ const STATES: Readonly<Record<string, (page: Page) => Promise<void>>> = {
     await approve(page).click();
     await page.getByText(/^Trace of the run/).click();
   },
-  "completed with stale copies": async (page) => {
+  "completed with stale copies, closed": async (page) => {
     await choose(page, RENAME);
     await approve(page).click();
   },
-  "different copies": (page) => choose(page, OLD_NAME),
+  "completed with stale copies": async (page) => {
+    await choose(page, RENAME);
+    await approve(page).click();
+    await openReport(page);
+  },
+  "different copies, closed": (page) => choose(page, OLD_NAME),
+  "different copies": async (page) => {
+    await choose(page, OLD_NAME);
+    await openReport(page);
+  },
+  "incomplete copies, closed": async (page) => {
+    await choose(page, SIZE_GUIDE);
+    await approve(page).click();
+  },
   "incomplete copies": async (page) => {
     await choose(page, SIZE_GUIDE);
     await approve(page).click();
+    await openReport(page);
     await page.getByText(/^Trace of the run/).click();
+  },
+  "incomplete copies, before approving": async (page) => {
+    await choose(page, SIZE_GUIDE);
+    await openReport(page);
+  },
+  "cured copies, closed": async (page) => {
+    await choose(page, OLD_NAME);
+    await approve(page).click();
   },
   "cured copies, with the first report open": async (page) => {
     await choose(page, OLD_NAME);
     await approve(page).click();
+    await openReport(page);
     await page.getByText("Inspection before the purge").click();
   },
-  "nothing to purge": (page) => choose(page, CHECK, /No purge needed/),
+  "nothing to purge, closed": (page) => choose(page, CHECK, /No purge needed/),
+  "nothing to purge": async (page) => {
+    await choose(page, CHECK, /No purge needed/);
+    await openReport(page);
+  },
   question: (page) => choose(page, SOME_PRICE, /Which product/),
 };
 

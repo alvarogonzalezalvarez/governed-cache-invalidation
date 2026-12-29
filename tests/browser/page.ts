@@ -51,6 +51,15 @@ export const inspection = (page: Page) =>
   panel(page).getByRole("region", { name: /^Inspection of/ });
 export const copies = (page: Page) => inspection(page).locator(".copies > li");
 
+/** The control below the summary of the current inspection, and the report that it opens. */
+export const control = (page: Page) => inspection(page).locator(".report > summary");
+export const report = (page: Page) => inspection(page).locator(".report > .body");
+export async function openReport(page: Page): Promise<void> {
+  await expect(report(page)).toBeHidden();
+  await control(page).click();
+  await expect(report(page)).toBeVisible();
+}
+
 /** Chooses a scenario and waits for its plan, or for the given heading. */
 export async function choose(
   page: Page,

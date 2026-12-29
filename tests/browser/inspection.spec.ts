@@ -1,8 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import {
   approve,
   CHECK,
   choose,
+  control,
   copies,
   expectResult,
   expectVisible,
@@ -10,11 +11,13 @@ import {
   impact,
   inspection,
   OLD_NAME,
+  openReport,
   outcome,
   panel,
   PRICE,
   reject,
   RENAME,
+  report,
   retry,
   SIZE_GUIDE,
   SIZES,
@@ -34,6 +37,7 @@ test("an old copy in one node: the report tells the nodes apart, before the plan
   page,
 }) => {
   await choose(page, OLD_NAME);
+  await openReport(page);
   await expect(copies(page)).toHaveCount(4);
   await expect(copies(page).filter({ hasText: "Akamai" })).toContainText("Different: name");
   const nodes = copies(page).filter({ hasText: /Varnish node [12]/ });
@@ -58,6 +62,7 @@ test("an old copy in one node: the report tells the nodes apart, before the plan
 
 test("a missing field: the copy that the inspection stored is declared", async ({ page }) => {
   await choose(page, SIZE_GUIDE);
+  await openReport(page);
   await expect(copies(page).filter({ hasText: "Incomplete: lacks sizeGuide" })).toHaveCount(4);
   await expect(copies(page).filter({ hasText: "Not cached before." })).toHaveCount(1);
   await expect(inspection(page)).toContainText(/This inspection stored a copy in Varnish node/);
@@ -68,6 +73,7 @@ test("nothing to purge: the reason is shown and there is nothing to approve", as
   await expect(panel(page)).toContainText("Nothing was purged.");
   await expect(approve(page)).toHaveCount(0);
   await expect(reject(page)).toHaveCount(0);
+  await openReport(page);
   await expect(copies(page).filter({ hasText: "Equal" })).toHaveCount(4);
 });
 
@@ -82,6 +88,7 @@ test("a question: it is the heading and there is nothing to approve", async ({ p
 test("a prepared scenario says what happened before, and runs the same twice", async ({ page }) => {
   for (let i = 0; i < 2; i += 1) {
     await choose(page, CHECK, "No purge needed.");
+    await openReport(page);
     await expect(inspection(page)).toContainText("Before this run: ");
     const earlier = copies(page).filter({ hasText: "Stored by an earlier inspection." });
     await expect(earlier.filter({ hasText: "Varnish node" })).toHaveCount(2);
@@ -96,16 +103,21 @@ test("a prepared scenario says what happened before, and runs the same twice", a
 });
 
 test("the footprint, the limits and the terms need no trace", async ({ page }) => {
-  for (const [scenario, heading] of [
-    [OLD_NAME, /policy/],
-    [SIZE_GUIDE, /policy/],
-    [CHECK, /No purge/],
+  for (const [scenario, heading, others] of [
+    [OLD_NAME, /policy/, ["Blast radius"]],
+    [SIZE_GUIDE, /policy/, ["Blast radius"]],
+    [CHECK, /No purge/, []],
   ] as const) {
     await choose(page, scenario, heading);
     await expect(trace(page).first()).toBeHidden();
+    await expect(inspection(page).getByText("Other edge servers may hold")).toBeHidden();
+    await expect(control(page).getByText(/^Show the inspection: .* and limits$/)).toBeVisible();
+    await openReport(page);
     await expect(inspection(page).getByText("Other edge servers may hold")).toBeVisible();
     await expect(inspection(page).getByText(/^This inspection stored/)).toBeVisible();
-    await expect(inspection(page).getByRole("term")).toHaveText(["Node", "Fresh answer"]);
+    await expect(trace(page).first()).toBeHidden();
+    await expect(panel(page).getByRole("term")).toHaveText([...others, "Node", "Fresh answer"]);
+    await expect(inspection(page).getByRole("term")).toHaveCount(0);
   }
 });
 
@@ -126,6 +138,53 @@ test("the keyboard reaches the outcome of a run without a plan", async ({ page }
     await expect(outcome(page)).toBeFocused();
   }
 });
+
+/** All are visible, and the page has them in this order. */
+async function expectOrder(...elements: Locator[]): Promise<void> {
+  const places: number[] = [];
+  for (const element of elements) {
+    await expect(element).toBeVisible();
+    places.push(await element.evaluate((one) => [...document.querySelectorAll("*")].indexOf(one)));
+  }
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+}
+
+const PARTS = "the inspection: copies, footprint and limits";
+
+/** What the browser tells assistive technology about the control. */
+async function exposed(page: Page) {
+  const client = await page.context().newCDPSession(page);
+  const { root } = await client.send("DOM.getDocument");
+  const { nodeId } = await client.send("DOM.querySelector", {
+    nodeId: root.nodeId,
+    selector: ".report > summary",
+  });
+  const { nodes } = await client.send("Accessibility.getPartialAXTree", {
+    nodeId,
+    fetchRelatives: false,
+  });
+  await client.detach();
+  const [node] = nodes;
+  const expanded = node?.properties?.find(({ name }) => name === "expanded");
+  return { name: String(node?.name?.value), open: Boolean(expanded?.value.value) };
+}
+
+/** The text of the control that takes room on the screen. */
+const visibleText = (page: Page) =>
+  control(page).evaluate((summary) =>
+    [...summary.children]
+      .filter((part) => part.checkVisibility() && part.getBoundingClientRect().width > 1)
+      .map((part) => part.textContent)
+      .join(""),
+  );
+
+const expectControl = async (page: Page, verb: "Show" | "Hide") => {
+  expect(await visibleText(page)).toBe(`${verb} ${PARTS}`);
+  expect(await exposed(page)).toEqual({
+    name: `${verb} ${PARTS} for /es/product/108`,
+    open: verb === "Hide",
+  });
+};
 
 const conclusion = (page: Page) => panel(page).locator(".conclusion");
 const summary = (page: Page) => panel(page).getByText("Inspection before the purge");
@@ -154,6 +213,7 @@ for (const viewport of SIZES) {
       );
       await expect(panel(page)).toContainText("The inspection covers this URL only.");
       await expect(panel(page)).toContainText("The verification covers every object");
+      await openReport(page);
       await expect(inspection(page).getByRole("heading", { level: 3 })).toHaveText(
         "Inspection of /es/product/108 after the purge",
       );
@@ -211,9 +271,11 @@ for (const viewport of SIZES) {
       );
       await expectVisible(conclusion(page));
       await expect(chosen(page)).toHaveText(
-        "This object was inspected because the refill spread its old copy. No other stale object remains.",
+        "This object was inspected because the refill spread its old copy from Redis, which lacks the tag product:103.",
       );
+      await expect(panel(page)).not.toContainText("other stale object");
       await expect(panel(page)).toContainText("The inspection covers this URL only.");
+      await openReport(page);
       await expect(inspection(page).getByRole("heading", { level: 3 })).toHaveText(
         "Inspection of /es/category/shoes after the purge",
       );
@@ -224,6 +286,106 @@ for (const viewport of SIZES) {
       await expect(tags("Redis")).not.toContainText("product:103");
       await expect(previous(page)).toHaveCount(0);
       await expectUnique(page);
+    });
+
+    test("the panel keeps one order before and after approving", async ({ page }) => {
+      const traceTitle = page.getByText(/^Trace of the run/);
+      await choose(page, OLD_NAME);
+      await expectOrder(
+        outcome(page),
+        conclusion(page),
+        control(page),
+        panel(page).locator(".plan"),
+        page.getByTestId("impact"),
+        approve(page),
+        reject(page),
+        panel(page).locator("dl"),
+        traceTitle,
+      );
+      await expect(page.getByTestId("result")).toHaveCount(0);
+      await approve(page).click();
+      await expectOrder(
+        outcome(page),
+        conclusion(page),
+        control(page),
+        panel(page).locator(".scope"),
+        summary(page),
+        panel(page).locator(".plan"),
+        page.getByTestId("result"),
+        page.getByTestId("refill"),
+        panel(page).locator("dl"),
+        traceTitle,
+      );
+    });
+
+    test("without an inspection, the plan follows the outcome", async ({ page }) => {
+      await choose(page, PRICE);
+      await approve(page).click();
+      await expectOrder(
+        outcome(page),
+        panel(page).locator(".plan"),
+        page.getByTestId("result"),
+        page.getByText(/^Trace of the run/),
+      );
+      await expect(conclusion(page)).toHaveCount(0);
+      await expect(panel(page).locator(".report")).toHaveCount(0);
+    });
+
+    test("without a plan, the inspection follows the explanation", async ({ page }) => {
+      await choose(page, CHECK, "No purge needed.");
+      await expectOrder(
+        outcome(page),
+        panel(page).locator(".answer"),
+        conclusion(page),
+        control(page),
+        page.getByText(/^Trace of the run/),
+      );
+    });
+
+    for (const how of ["pointer", "keyboard"] as const) {
+      test(`the report opens and closes in place with the ${how}`, async ({ page }) => {
+        const use = () =>
+          how === "pointer" ? control(page).click() : page.keyboard.press("Enter");
+        const scroll = () => page.evaluate(() => window.scrollY);
+        await choose(page, OLD_NAME);
+        await expectVisible(control(page));
+        if (how === "keyboard") await control(page).focus();
+        const before = await scroll();
+        await expect(report(page)).toBeHidden();
+        await expectControl(page, "Show");
+
+        await use();
+        await expect(report(page)).toBeVisible();
+        await expectControl(page, "Hide");
+        await expect(control(page)).toBeFocused();
+        expect(await scroll()).toBe(before);
+        await expectOrder(control(page), report(page), panel(page).locator(".plan"));
+
+        await use();
+        await expect(report(page)).toBeHidden();
+        await expectControl(page, "Show");
+        await expect(control(page)).toBeFocused();
+        expect(await scroll()).toBe(before);
+      });
+    }
+
+    test("a report that was open is closed after approving", async ({ page }) => {
+      await choose(page, OLD_NAME);
+      await openReport(page);
+      await approve(page).click();
+      await expect(conclusion(page)).toContainText("Inspection after the purge");
+      await expect(report(page)).toBeHidden();
+      await expectControl(page, "Show");
+    });
+
+    test("the cause is in view with the report closed", async ({ page }) => {
+      await choose(page, RENAME);
+      await approve(page).click();
+      await expect(report(page)).toBeHidden();
+      await expectVisible(chosen(page));
+      await expect(page.getByTestId("refill")).toContainText(
+        "because its copy there lacks the tag product:103",
+      );
     });
 
     test("nothing else is inspected when nothing is stale", async ({ page }) => {
