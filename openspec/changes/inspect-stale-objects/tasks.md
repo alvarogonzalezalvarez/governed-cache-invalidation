@@ -16,8 +16,8 @@ Each task names the check that proves it is done. The proposal is approved (G1) 
 
 ## 3. Top of the page
 
-- [ ] 3.1 Add the step of the inspector (D6). Check: a browser test of its text, its place, its border and that the other steps have none, at both sizes.
-- [ ] 3.2 Move the definitions above the scenarios and update the assertion of D7 (D6). Check: a browser test per scenario of "Vocabulary is defined", with every term once in the page, and the first scenario visible without scrolling at both sizes.
+- [x] 3.1 Add the step of the inspector (D6). Check: a browser test of its text, its place, its border and that the other steps have none, at both sizes.
+- [x] 3.2 Move the definitions above the scenarios and update the assertion of D7 (D6). Check: a browser test per scenario of "Vocabulary is defined", with every term once in the page, and the first scenario visible without scrolling at both sizes.
 - [ ] 3.3 Stop and show the author screenshots, on a phone and on a desktop, of the first view, of product 103 after approving and of product 108 after approving. Check: the author accepts them.
 
 ## 4. Close
