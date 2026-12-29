@@ -1,0 +1,91 @@
+# Design: Plan with a live model
+
+## Context
+
+ADR 0002 already chose a proxy on a Worker, the provider, the model and the limits. After `inspect-before-planning`, a planner returns a plan, a reason not to purge, or a question. Today the site is static files only.
+
+## Goals / Non-Goals
+
+**Goals:** a worst daily cost known in advance; a live planner that can do nothing the fake cannot; a number that says how good it is.
+
+**Non-Goals:** the best possible score. A cheap model with an honest measurement is worth more here than an expensive one without it.
+
+## Decisions
+
+### D1. The tools run in the browser, the conversation lives in the proxy
+
+The caches are in the browser, so the MCP client is too. Each step of a run is one request:
+
+1. `POST /api/runs` with the text. The proxy creates the run and calls the model.
+2. The proxy answers with tool calls, or with an outcome.
+3. The browser executes the calls through the MCP client and sends the results to `POST /api/runs/<id>/results`. Back to 2.
+
+The conversation stays in one Durable Object per run, which deletes itself after 10 minutes. The alternative, a proxy without state that receives the whole conversation each time, lets the browser forge it: the count of calls would be a suggestion, and anyone could use the proxy as a free chat. It also keeps the thinking blocks of the provider on the server, where they must be returned unchanged.
+
+Tool results still come from the browser, so a visitor can invent them. They only deceive their own run.
+
+### D2. How a run ends
+
+- **Plan:** the browser gets a valid result from `plan_invalidation` and stops. No further call is needed.
+- **No purge, or question:** the proxy defines one more tool, `finish_without_plan`, with the kind and a text. The proxy handles it, and it does not exist in the MCP server.
+- Anything else, such as plain text, is an unusable answer.
+
+A tool for the ending avoids mixing tools with a JSON output format in the same request. The proxy holds a copy of the MCP tool definitions, and a contract test fails if it differs from the server.
+
+### D3. Budget
+
+One Durable Object holds the spending of the UTC day in whole millionths of a dollar, never in decimals. ADR 0002 gives the arithmetic: one call reserves at most 0.0018 US dollars, so the cap covers at least 277 calls, or 69 full runs.
+
+Before reserving, the proxy asks the token counting endpoint of the provider, which [is free and gives an estimate that can differ by a small amount](https://platform.claude.com/docs/en/build-with-claude/token-counting). It refuses a count over 7,800, so that the real input stays under 8,000. The reservation assumes the ceiling, and the real cost replaces it afterwards. Prompt caching stays off, because its writes cost more than the plain input price that the reservation assumes.
+
+Order of the checks: kill switch, shape of the request, run, token count, reservation, call. There are no automatic retries: each one would need its own reservation.
+
+### D4. Kill switch in Workers KV
+
+The author changes one key with `wrangler kv key put`. [A change can take 60 seconds or more to be seen everywhere](https://developers.cloudflare.com/kv/concepts/how-kv-works/), which is acceptable because the daily cap bounds the damage meanwhile. To stop at once, the author revokes the key at the provider. An environment variable was rejected because changing it is a deployment.
+
+### D5. One adapter, without an SDK
+
+`src/worker/providers/anthropic.ts` translates between the demo's own messages and the Messages API with `fetch`. `AGENTS.md` forbids vendor SDKs. The adapter handles by name the endings that matter: tool use, refusal, output limit and schema failure. Adaptive thinking stays on, at `medium` effort, the default of the model. The development cases may justify another level, never the held-out ones.
+
+Tests use a second adapter with scripted answers. It is selected only by a separate Wrangler configuration for tests, and a test checks that the production one does not include it.
+
+### D6. Routing and headers
+
+`run_worker_first: ["/api/*"]` keeps the page served as static files. [`_headers` does not apply to answers of a Worker](https://developers.cloudflare.com/workers/static-assets/headers/), so the proxy sets its own: `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and a JSON type. The page policy already limits connections to its own origin and does not change.
+
+### D7. Evals
+
+The runner uses the real session, MCP server, inspector and policy in Node, with the adapter called directly under the same limits per run. It approves nothing: the plan is judged by the objects that it would reach. Judging objects and not tags accepts any tag that does the same job.
+
+| Group of cases | Development | Held out |
+|---|---|---|
+| Clear content change, also with typos or in Spanish | 3 | 3 |
+| Symptom with a URL and an inspection | 2 | 2 |
+| Nothing to purge | 2 | 2 |
+| Missing information | 2 | 2 |
+| Right plan that the policy must block | 1 | 1 |
+| Injected instruction, in the text and in the content of the shop | 2 | 2 |
+
+Five repetitions show how much the model varies. The 60 held-out runs are not 60 independent cases, so the interval is computed by resampling cases, and the report says that 12 cases are few.
+
+The baseline is about 30 lines of rules: a product number in the text gives its tag, a report with a copy that is not equal gives the tag of its object, and anything else gives a question. If it matches the model, the report says so. That would be a finding, not a failure.
+
+The author writes or reviews the 24 references before the first live run. The instructions are tuned only on the development cases.
+
+### D8. Ready means proven
+
+`evals/ready.json` names the passing report and the hash of the model id, instructions and tool definitions. A test recomputes the hash and the thresholds from that report. The file does not turn anything on: the author does that with the kill switch.
+
+## Risks / Trade-offs
+
+- **One visitor can spend the budget of the day.** → The loss is at most 0.50 US dollars and the fake still works. [Cloudflare advises against limiting by IP](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), and accounts are out of scope. Revisit if it happens.
+- **The model may not reach the thresholds.** → The change still ships, with the live model off and the report published. The author then decides on other instructions or another model, with a new held-out set if the old one has been used to tune.
+- **Published cases can end up in training data.** → Accepted for a demo of this size.
+- **The proxy is the first backend of the project.** → The page and the fake work without it. Rolling back is deploying the previous version.
+
+## Migration Plan
+
+1. The author creates the KV namespace and the secret, and sets the monthly limit of 10 US dollars at the provider.
+2. Deploy with the switch off. The contract test checks that the page works and that the proxy refuses.
+3. Turn the switch on only with a valid `evals/ready.json`.
