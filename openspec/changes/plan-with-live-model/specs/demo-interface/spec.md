@@ -52,6 +52,47 @@ simulated unless the visitor chooses the live one.
 - **THEN** the explanation, the statement of what is simulated and the first
   scenario are visible without scrolling
 
+### Requirement: Rejected plans show what was attempted
+
+A plan rejected by the policy SHALL show the same information as an accepted one: its
+tags, its layer order, the affected objects, and the share of each layer next to the
+maximum. It SHALL also name every rule that it breaks, and offer no approval.
+
+#### Scenario: Blast radius exceeded
+
+- **WHEN** the visitor chooses the VAT change
+- **THEN** the panel shows the tag `price:es` and the tags of the four categories, 52 of 55
+  affected objects in each layer, their share next to the maximum of 25%, the 52 objects,
+  the blast radius as the only broken rule, and no approval control
+
+#### Scenario: Protected tag
+
+- **WHEN** the visitor chooses the checkout change
+- **THEN** the panel names `page:checkout` as a protected tag and shows the affected
+  object, and no approval control
+
+### Requirement: Affected objects are listed once
+
+The panel SHALL list each affected object once, with a readable title and its key. When
+the layers do not hold it under the same tags, the entry SHALL name the layers that the
+plan does not reach. A list of more than six objects SHALL start collapsed, with its
+count visible.
+
+#### Scenario: Same objects in every layer
+
+- **WHEN** the plan for product 101 is shown
+- **THEN** its three objects appear once each, with title and key
+
+#### Scenario: One layer differs
+
+- **WHEN** the plan for product 103 is shown
+- **THEN** the shoes listing appears once and is marked as not reached in Redis
+
+#### Scenario: Long list
+
+- **WHEN** the visitor opens the collapsed list of the VAT plan
+- **THEN** its 52 objects appear once each
+
 ### Requirement: Runs that end without a plan
 
 When the planner answers without a plan, the panel SHALL show its reason or its question as the heading of the outcome, SHALL say that nothing was purged, and SHALL offer no approval. An answer that the inspection or the verification contradicts SHALL be shown as such, in words, and SHALL NOT look like a success.

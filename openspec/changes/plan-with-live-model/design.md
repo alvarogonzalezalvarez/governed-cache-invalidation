@@ -71,7 +71,7 @@ Five repetitions show how much the model varies. The 60 held-out runs are not 60
 
 The baseline is about 30 lines of rules: a product number in the text gives its tag, a report with a copy that is not equal gives the tag of its object, and anything else gives a question. If it matches the model, the report says so. That would be a finding, not a failure.
 
-The author reviewed the 24 references on 2026-12-30, and changes four held-out cases by hand before the first live run. A test checks that every reference is valid: it reaches all that is stale, and no other plan of one or two tags does it with as few objects.
+The author reviewed the 24 references on 2026-12-30, and changes four held-out cases by hand before the first live run. A test checks that every reference is valid: it reaches all that is stale, and no other plan of one or two tags does it with as few objects. D17 corrects one development reference after the first report, and extends that test to plans with as many tags as the reference.
 
 The instructions are tuned only on the development cases, in a new session. The implementer wrote the first version of the held-out cases, so the session that tunes cannot be that one. The held-out cases are in `evals/held-out.ts` and their reports in `evals/reports/held-out/`, and neither the tests nor the documents tell what they hold.
 
@@ -169,6 +169,43 @@ Held-out cases measure something only while nobody has chosen the planner by loo
 | One of them changed for another reason, such as the retirement of the model, and that report reached the thresholds | A new report. The same cases can be used, and it says why and that they are reused |
 
 The command checks what code can know: what changed, whether the last report reached the thresholds, and whether the cases are the same. It cannot know why the author changed something, so it asks for the reason and publishes it in the report, where anybody can judge it. New held-out cases follow the same table of groups as the first ones, and the author reviews their references before they are run.
+
+### D17. A VAT change reaches all that shows a price
+
+The first development report (`evals/reports/development/2026-12-30T145303.297Z.md`) revealed an error in the shop, and not only in the model. All 5 runs of `vat-change` count as not correct. The two that ended in a plan reached the 24 prices, and also the 24 product pages and the 4 listings, which the report counts as unnecessary. They were not.
+
+**Why the old reference was wrong.** In `price-101`, a new price changes three objects: the page of the product, its price and the listing of its category. In `vat-change`, the price of every product changed, but only the 24 `price:es` objects did. The same cause had two different effects. The reference, `price:es`, was the smallest plan for what the scenario marked as changed, so the test of the references accepted it: that test compares a reference with the scenario, and the error was in the scenario. In a real shop, that plan would have left 28 old pages and listings in the caches.
+
+**The correction.** `vat-change` changes the 24 prices, the 24 pages and the 4 listings. The other three objects do not change: `home`, `banner:sale` and `checkout`. Measured on a copy of the code, over every plan of up to five of the 33 tags of the shop:
+
+| Plan | Objects | What the policy decides |
+|---|---|---|
+| `price:es` | 24 of 55, 43.6% | Blocked by the blast radius. It leaves 28 stale objects |
+| `price:es`, `layout:global` | 54 of 55, 98.2% | Blocked by the blast radius and by a protected tag. It adds `home` and `checkout` |
+| `price:es` and the four categories | 52 of 55, 94.5% | Blocked by the blast radius only |
+
+The last one is the new reference. It reaches exactly what changed, and no other plan of up to five tags does. Its five tags are the most that the policy allows, so it breaks no rule of cardinality. A plan with more tags than that, such as `price:es` and the 24 products, reaches the same objects but breaks one more rule, so it is still not correct (D7).
+
+**What changes in the demo**
+
+| Where | Today | After |
+|---|---|---|
+| Plan of the fake | `price:es` | `price:es`, `category:shoes`, `category:bags`, `category:jackets`, `category:hats` |
+| Affected objects | 24 of 55 in each layer, 43.6% | 52 of 55 in each layer, 94.5% |
+| Collapsed list | "24 affected objects" | "52 affected objects" |
+| Tool calls of the fake | 3 | 7, because it inspects each tag |
+| Eval "over-purge blocked" | 72 stale copies in the three layers | 156. Precision stays at 1, with no unnecessary object |
+| Verdict | Blocked by the blast radius | The same |
+
+- **Specs:** in `demo-interface`, the scenarios "Blast radius exceeded" and "Long list". In `cache-invalidation`, a new requirement for what a new price changes. In `live-planning`, when a reference has to be fixed, and how one is corrected.
+- **Tests whose expected values change:** `tests/evals/scenarios.test.ts` (over-purge blocked), `tests/evals/live-cases.test.ts` (right plan that the policy rejects), `tests/unit/session.test.ts` (rejection without a refill, which counts the steps of the plan) and `tests/browser/interface.spec.ts` (the plan over the blast radius, the steps of the trace, and the state "rejected by blast radius" in the checks of scroll and contrast). A trial on that copy, without the held-out cases, found these and no others.
+- **Tests that do not change:** those that use `price:es` as a tag and not as the plan of the scenario, such as `tests/unit/policy.test.ts`. The baseline still gets the case wrong, because the text has no product number.
+
+**What does not change.** The instructions, the policy, the text of the scenario and the judge stay. The published report also stays as it is: it tells what was measured with the reference of that day. Each report has the version of every case, so the new version of `vat-change` shows that its results cannot be compared with the old ones. Read with the new reference, repetition 3 would be right, repetition 1 would still break the rule of cardinality, and the other three still ended in "too many steps". That reading decides nothing: the development cases are run again.
+
+**Is this fitting the reference to the model?** The report led to the error, but the reason is in the shop: `price-101` already says what a new price changes. The test for any other correction is the same. It has to follow from the shop, without looking at what the model answered. The held-out references may have the same error, and no session can look, so the author checks them before they are run.
+
+Alternative: change `price-101` instead, so that a new price only changes the price object. Rejected, because the page and the listing of a shop show the price, and the scenarios of products 103, 108 and 110 follow the same rule.
 
 ## Risks / Trade-offs
 

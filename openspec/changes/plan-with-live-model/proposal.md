@@ -20,6 +20,8 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 - **Visible cost.** Each live run shows its model, calls, tokens, cost and time.
 - **Live evals**, run by the author and never by CI: 24 cases, 5 repetitions each, plain code as the judge, a rule-based baseline to beat, and thresholds fixed here, before seeing any result.
 
+- **A VAT change that reaches all that shows a price** (third amendment, pending approval). Today it changes only the 24 price objects, while the new price of product 101 also changes its page and its listing. It will change the 24 pages and the 4 listings too, and the fake and the reference of the case will plan for all of them (D17).
+
 ## Capabilities
 
 ### New Capabilities
@@ -28,8 +30,8 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 
 ### Modified Capabilities
 
-- `demo-interface`: the page can no longer say that the model is always simulated or that everything always runs in the browser, and shows when verification contradicts an answer.
-- `cache-invalidation`: an answer that no purge is needed is verified.
+- `demo-interface`: the page can no longer say that the model is always simulated or that everything always runs in the browser, and shows when verification contradicts an answer. The plan of the VAT change has five tags and 52 objects.
+- `cache-invalidation`: an answer that no purge is needed is verified, and a new price changes every object that shows it.
 
 ## Non-goals
 
@@ -76,6 +78,14 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 23. A run is correct only if the policy decides the same as with its reference, with the same broken rules. The instructions ask for the smallest right plan also when the policy will block it.
 24. The author accepted the 24 references on 2026-12-30, and changes four held-out cases by hand before the first live run. The instructions are adjusted in a new session that cannot open the held-out cases or their reports.
 
+## Assumptions pending approval (G1, third amendment of 2026-12-30)
+
+25. A change of the VAT rate changes the 24 Spanish prices, the 24 product pages and the 4 category listings: 52 of the 55 objects. The home page, the sale banner and the checkout page do not change, because no scenario treats them as showing a price.
+26. The reference of `vat-change` and the plan of the fake become `price:es` and the four categories. The policy does not change and still blocks the plan, only for its blast radius: 94.5% of each layer, over the maximum of 25%.
+27. The text of the scenario stays: "The VAT rate changed: update every Spanish price." The agent has to work out that the pages and the listings show those prices, as it already does for product 101.
+28. A reference has to be fixed before the runs that it judges, and no longer before the first live run of all. The first development report stays as it is, with the result that the old reference gave.
+29. The author checks that no held-out reference has the same error, before the held-out cases are run. No session reads them for that.
+
 This change states no facts about the author.
 
 ## Impact
@@ -84,6 +94,7 @@ This change states no facts about the author.
 - `src/agent/`: the live planner, which talks to the proxy and to the MCP client.
 - `src/ui/`: the choice of planner, the text of the request, the notice, the wait, the statement of what runs where, the failures and the cost.
 - `evals/`: cases, runner and published results.
+- `src/domain/requests.ts` and `src/agent/fake-planner.ts`: the VAT change and the plan of the fake for it (D17).
 - `wrangler.jsonc`: a script, two Durable Objects and a KV namespace. The site stops being static files only.
 - The author creates the KV namespace, stores the key as a secret, runs the live evals and deploys (G3). No DNS change.
 - No new runtime dependency.

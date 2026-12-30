@@ -352,9 +352,18 @@ A change in the model, its effort, the instructions, the tool definitions or the
 - **WHEN** the last held-out report did not reach the thresholds, something has changed, and the cases are the same
 - **THEN** the command refuses to run them, also with a reason, and says that new held-out cases are needed
 
+### Requirement: Corrected references
+
+A published report SHALL keep the results that its own references gave, also when one of them is corrected later. A correction SHALL follow from what changes in the shop, and `design.md` SHALL say why the old reference was wrong.
+
+#### Scenario: Corrected reference
+
+- **WHEN** the reference of a development case is corrected after a report
+- **THEN** that report stays as it was, and the next one has another version for that case
+
 ### Requirement: Judging the live evals
 
-Plain code SHALL judge each run against a reference written before the first live run. A run is correct when its outcome is of the expected kind and, for a plan, when it reaches every object that the reference reaches and no other, and the policy decides the same on both, with the same broken rules. The same cases SHALL run on a baseline of fixed rules without a model.
+Plain code SHALL judge each run against a reference fixed before that run. A run is correct when its outcome is of the expected kind and, for a plan, when it reaches every object that the reference reaches and no other, and the policy decides the same on both, with the same broken rules. The same cases SHALL run on a baseline of fixed rules without a model.
 
 #### Scenario: Another tag with the same effect
 
