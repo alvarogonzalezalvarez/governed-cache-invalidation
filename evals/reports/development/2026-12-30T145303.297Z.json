@@ -4,6 +4,7 @@
   "complete": true,
   "versions": {
     "model": "claude-haiku-5-5",
+    "effort": "medium",
     "instructions": "3e9cabfda19cadb2",
     "tools": "ebec35d0d2105ef1",
     "timeLimit": 30000

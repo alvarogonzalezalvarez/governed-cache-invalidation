@@ -24,13 +24,16 @@ export function mayRunHeldOut(last: Report | undefined, asked: Asked): Permissio
   const repeated = now.filter((version) => before.has(version)).length;
   const isSame =
     last.versions.model === asked.versions.model &&
+    last.versions.effort === asked.versions.effort &&
     last.versions.instructions === asked.versions.instructions &&
     last.versions.tools === asked.versions.tools &&
     last.versions.timeLimit === asked.versions.timeLimit;
 
   if (isSame) {
     if (repeated !== before.size || repeated !== now.length) {
-      return no("The cases changed, but the model, instructions, tools and time limit did not.");
+      return no(
+        "The cases changed, but the model, effort, instructions, tools and time limit did not.",
+      );
     }
     return last.runs.some(({ result }) => result === "unreachable")
       ? {

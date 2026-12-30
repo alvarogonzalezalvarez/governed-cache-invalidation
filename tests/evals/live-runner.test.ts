@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEVELOPMENT, plan, QUESTION, shows, type EvalCase } from "../../evals/cases.ts";
 import { evaluate, loadCases, type EvalOptions } from "../../evals/command.ts";
 import { interval, missedThresholds, report, type RunRecord } from "../../evals/report.ts";
-import { currentVersions } from "../../evals/versions.ts";
+import { currentVersions, hashOf } from "../../evals/versions.ts";
 import type { SessionClock } from "../../src/ui/session.ts";
 import { ProviderFailure } from "../../src/worker/provider-failure.ts";
 import type { Provider } from "../../src/worker/provider.ts";
@@ -92,6 +92,7 @@ describe("a set of cases", () => {
       "| Output tokens | 4000 |",
       "| Cost | $0.0080 |",
       `| Model | ${VERSIONS.model} |`,
+      "| Effort | medium |",
       `| Instructions | ${VERSIONS.instructions} |`,
       `| Tool definitions | ${VERSIONS.tools} |`,
       `| Case product-101 | ${data.cases["product-101"]} |`,
@@ -234,13 +235,14 @@ describe("the held-out cases again", () => {
     expect(data.reused).toBeUndefined();
   });
 
-  it.each(["model", "instructions", "tools", "timeLimit"] as const)(
-    "a change of %s needs a new report",
+  it.each(["model", "effort", "instructions", "tools", "timeLimit"] as const)(
+    "a change of %s needs a new report, and changes the hash of what is ready",
     async (name) => {
       const cases = twelve(101);
       await held({ cases });
       const versions = { ...VERSIONS, [name]: name === "timeLimit" ? 40_000 : "other" };
       await expectRefusal({ cases, versions }, /Give the reason/);
+      expect(hashOf(versions)).not.toBe(hashOf(VERSIONS));
     },
   );
 });

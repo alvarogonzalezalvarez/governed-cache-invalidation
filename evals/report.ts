@@ -25,6 +25,7 @@ export type RunRecord = z.infer<typeof runRecord>;
 
 const versions = z.object({
   model: z.string(),
+  effort: z.string(),
   instructions: z.string(),
   tools: z.string(),
   /** In milliseconds. */
@@ -254,6 +255,7 @@ export function toMarkdown(made: Report): string {
       ["What", "Version"],
       [
         ["Model", used.model],
+        ["Effort", used.effort],
         ["Instructions", used.instructions],
         ["Tool definitions", used.tools],
         ...Object.entries(cases).map(([id, version]) => [`Case ${id}`, version]),
