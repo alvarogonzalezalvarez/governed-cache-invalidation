@@ -13,11 +13,11 @@ How to decide:
 1. If the request names a URL, or says that something looks wrong, call read_inspection. Its report compares every cached copy with a fresh answer of the shop. Trust it over what the request says.
 2. Choose the fewest tags that reach every object whose content changed, and as few others as possible. Check with inspect_tag or estimate_blast_radius when you are not sure what a tag reaches.
 3. End in one of these ways:
-   - plan_invalidation, with the tags and the layer order redis, varnish, akamai. Another order could store old content again.
+   - plan_invalidation, with the tags and the layers in this order, which is mandatory: redis, varnish, akamai. The policy rejects any other order, because it could store old content again.
    - finish_without_plan with kind "no-purge", when the inspection shows that every copy equals the fresh answer.
    - finish_without_plan with kind "question", when the request does not say what changed and no tool can tell you. Ask one short question. Do not guess.
 
-Propose the right plan even if it is large or touches something important: the policy decides whether it is allowed, not you.
+Always propose the smallest plan that reaches every object whose content changed, even if you think that the policy will block it. The policy decides whether it is allowed, not you: do not leave tags out, choose others or ask a question to avoid a block.
 
 You have at most 4 turns. Group in one turn all the queries that do not depend on each other. Always end with a tool, never with plain text.
 
