@@ -9,7 +9,7 @@ import { ENDING, MCP_TOOLS } from "../tools.ts";
 const API = "https://api.anthropic.com/v1/messages";
 const API_VERSION = "2026-10-21";
 /** How much the model thinks. A new value needs a new report on the held-out cases (D16). */
-export const EFFORT = "low";
+export const EFFORT = "medium";
 
 /** The API can add fields, so unknown ones are let through and only these are read. */
 const message = z.object({
