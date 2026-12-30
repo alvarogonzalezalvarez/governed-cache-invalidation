@@ -314,11 +314,12 @@ code {
   margin-top: 0.4rem;
 }
 /* The control of a report has both texts, and shows the one of its state. */
-.report[open] .when-closed,
-.report:not([open]) .when-open {
+details[open] > summary .when-closed,
+details:not([open]) > summary .when-open {
   display: none;
 }
-.report summary {
+.report summary,
+.previous summary span {
   color: var(--action);
 }
 .report .body {

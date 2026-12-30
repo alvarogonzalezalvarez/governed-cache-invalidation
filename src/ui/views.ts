@@ -419,10 +419,22 @@ function copyView(copy: InspectedCopy) {
   );
 }
 
-/** The copies, the footprint and the limits of a report, and what led to the state it found. */
-function reportBody(report: KnownReport, before: string | undefined) {
+/** What led to the state that the inspection made before the plan found. */
+const beforeView = (before: string | undefined) =>
+  before !== undefined && h("p", {}, h("strong", {}, "Before this run: "), before);
+
+const REPORT_PARTS = "the inspection: copies, footprint and limits";
+
+/** What the control of a report does. The style sheet shows one of the two, so no script has to. */
+const controlText = (url: string) => [
+  h("span", { class: "when-closed" }, `Show ${REPORT_PARTS}`),
+  h("span", { class: "when-open" }, `Hide ${REPORT_PARTS}`),
+  h("span", { class: "unseen" }, ` for ${url}`),
+];
+
+/** The copies, the footprint and the limits of a report. */
+function reportBody(report: KnownReport) {
   return [
-    before !== undefined && h("p", {}, h("strong", {}, "Before this run: "), before),
     h("ul", { class: "copies" }, report.copies.map(copyView)),
     h("h4", {}, "What the inspection changed"),
     ...report.footprint.map((line) => h("p", {}, line)),
@@ -431,7 +443,7 @@ function reportBody(report: KnownReport, before: string | undefined) {
   ];
 }
 
-/** One inspection: its conclusion, why the object is stale, and the control of its report. */
+/** One inspection: what led to it if it is told here, its conclusion, why the object is stale, and the control of its report. */
 function inspectionView(
   report: InspectionReport,
   id: string,
@@ -443,6 +455,7 @@ function inspectionView(
   const isChosen = report === chosen?.report;
   const title = previous ? "Inspection after the purge: " : "Inspection before planning: ";
   const summary = [
+    beforeView(before),
     h(
       "p",
       { class: "conclusion" },
@@ -465,14 +478,7 @@ function inspectionView(
     h(
       "details",
       { class: "report" },
-      h(
-        "summary",
-        {},
-        // The style sheet shows one of the two, so no script has to follow the state.
-        h("span", { class: "when-closed" }, `Show ${REPORT_PARTS}`),
-        h("span", { class: "when-open" }, `Hide ${REPORT_PARTS}`),
-        h("span", { class: "unseen" }, ` for ${report.url}`),
-      ),
+      h("summary", {}, controlText(report.url)),
       h(
         "div",
         { class: "body" },
@@ -483,13 +489,11 @@ function inspectionView(
           code(report.url),
           (previous || chosen) && " after the purge",
         ),
-        reportBody(report, previous ? undefined : before),
+        reportBody(report),
       ),
     ),
   );
 }
-
-const REPORT_PARTS = "the inspection: copies, footprint and limits";
 
 /** The current inspections, what they cover, and the one that a purge has made old. */
 function inspectionsView(run: Run, world: World, inspections: Inspections) {
@@ -504,7 +508,7 @@ function inspectionsView(run: Run, world: World, inspections: Inspections) {
         inspections,
         causeOf(run, world, keyOf(report.url)),
         spreadAny,
-        run.before,
+        previous ? undefined : run.before,
       ),
     ),
     ...(previous || chosen
@@ -532,8 +536,14 @@ function previousView(report: KnownReport, before: string | undefined) {
   return h(
     "details",
     { class: "previous" },
-    h("summary", {}, previousTitle(report)),
-    h("div", { class: "inspection" }, h("p", {}, report.conclusion), reportBody(report, before)),
+    h("summary", {}, `${previousTitle(report)}. `, controlText(report.url)),
+    h(
+      "div",
+      { class: "inspection" },
+      beforeView(before),
+      h("p", {}, report.conclusion),
+      reportBody(report),
+    ),
   );
 }
 
