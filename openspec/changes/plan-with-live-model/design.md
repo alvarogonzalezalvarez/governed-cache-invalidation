@@ -98,6 +98,18 @@ Those two reports are `2026-12-30T155824.726Z` and `2026-12-30T160700.574Z`, wit
 
 Only the effort changes between the two pairs of reports: the instructions, the tool definitions, the model, the time limit and the cases stay the same. The time limit of task 4.5 is reviewed afterwards, because it depends on the effort that stays.
 
+**The result: "medium" stays.** The first report with "low", `2026-12-30T162248.571Z`, is 59 of 60. Condition 1 can no longer be met, so the second run was not needed. Its figures did not meet condition 2 either:
+
+| Figure | "medium", two reports | "low", one report | Difference |
+|---|---|---|---|
+| Correct runs | 120 of 120 | 59 of 60 | |
+| Median time of a run | 4.34 s | 3.92 s | 10% less |
+| Cost of 60 runs | $0.0500 | $0.0441 | 12% less |
+
+The run that failed is repetition 5 of `old-name-108`: it planned `product:108` and also `category:bags`, which adds 5 pages that did not change.
+
+**This does not prove that "low" is worse.** If both efforts failed equally often, a single failure in these 180 runs would be one of the 60 with "low" one time in three, by chance alone, and the repetitions of a case are not independent. The rule asks "low" to earn the change, and it did not: that is all that this result says.
+
 ### D8. Ready means proven
 
 `evals/ready.json` names the passing report and the hash of the model id, effort, instructions, tool definitions and time limit. A test recomputes the hash and the thresholds from that report. The file does not turn anything on: the author does that with the kill switch.
