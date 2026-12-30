@@ -11,7 +11,7 @@ import { Executor, type Approval } from "../domain/executor.ts";
 import { placeName, unequalCopies } from "../domain/inspection.ts";
 import type { LayerName } from "../domain/layers.ts";
 import { refill } from "../domain/refill.ts";
-import { changedBy, REQUESTS } from "../domain/requests.ts";
+import { changedBy, REQUESTS, type DemoRequest } from "../domain/requests.ts";
 import { review, type Review } from "../domain/review.ts";
 import { chooseStale } from "../domain/stale-object.ts";
 import type { TraceStep } from "../domain/trace.ts";
@@ -99,15 +99,22 @@ interface Planning {
 export class Session {
   readonly #planner: Planner;
   readonly #live: LivePlanning | undefined;
+  readonly #requests: readonly DemoRequest[];
   #world: World = createWorld();
   #executor = new Executor(this.#world.layers);
   #run: Run | undefined;
   #approval: Approval | undefined;
   #attempt = 0;
 
-  constructor(planner: Planner = createFakePlanner(), live?: LivePlanning) {
+  /** The requests are those of the page, except in the evals, which bring their own. */
+  constructor(
+    planner: Planner = createFakePlanner(),
+    live?: LivePlanning,
+    requests: readonly DemoRequest[] = REQUESTS,
+  ) {
     this.#planner = planner;
     this.#live = live;
+    this.#requests = requests;
   }
 
   get world(): World {
@@ -124,7 +131,7 @@ export class Session {
    * text, the live model plans for that text in place of the fake.
    */
   async start(requestId: string, text?: string): Promise<Run> {
-    const request = REQUESTS.find((candidate) => candidate.id === requestId);
+    const request = this.#requests.find((candidate) => candidate.id === requestId);
     if (!request) throw new Error(`Unknown request: ${requestId}`);
     this.#reset(createWorld(undefined, request.past?.events));
     const { catalogue, layers, inspector } = this.#world;
