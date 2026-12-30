@@ -97,7 +97,7 @@ The choice goes below the scenarios, or is very small. The first scenario has to
 
 | Addition | Place |
 |---|---|
-| Choice of planner, text of the request and notice about Anthropic | Outside the panel, with the scenarios (D10) |
+| Choice of planner, text of the request, list of the shop and notice about Anthropic | Outside the panel, with the scenarios (D10, D14) |
 | Wait for the model (D12) | The outcome: the title and its explanation. The inspection of the run follows, if there is one |
 | Text that says why the scenarios are disabled | Outside the panel, with the scenarios |
 | What runs in the browser and what is sent to Anthropic (D13) | In place of the current sentence of the header |
@@ -127,12 +127,39 @@ The header says "Everything runs in your browser." With the live model that is f
 
 Not only the text of the visitor leaves the browser: each result of a tool goes back to the model. They are synthetic, but the page has to say it.
 
+### D14. Two steps with the live model
+
+The scenario of a live run is not its request: it sets what changed in the shop, and the text only tells the agent. With one title for both, a visitor who edits the text can expect the shop to follow it. The titles therefore number the two decisions, and a sentence next to the text says that it changes nothing in the shop.
+
+- **The order of the page does not change.** The scenarios go first, then the choice of planner, then the text (D10). Only the title of the scenarios depends on the choice. With the fake it is still "Choose a scenario", so the first view uses no more space.
+- **The titles follow the choice of planner, not the run in the panel.** They say what the controls do now. The sentence of D13 depends on both, because it says where the data has been.
+- **Choosing a scenario starts nothing.** Otherwise the text would be sent before the visitor could edit it. The panel keeps its run until the text is sent, because nothing has replaced it. A plan that waits can then be next to another marked scenario and another text, so the panel itself says which request the plan answers. It takes it from the trace of the run and not from the controls, and shows it with both planners, because a plan of the fake can wait while the visitor moves to the live model.
+- **The list is a pure function of the catalogue.** The products are the objects with a `product:` key, grouped by their `category:` tag. The other pages are the rest of the objects with the tag `layout:global`. It uses keys, tags and titles, which no scenario changes. It does not read fields, versions or history, which a content change does alter, and it takes no request as an argument. So it cannot reveal product 110 in `some-price`.
+
+Alternative for the list: also give the tags. Rejected, because finding the tags is the work of the agent.
+
+### D15. Out of reach is not unusable
+
+Until now every unexpected error ended as "unusable answer", which blames the model for a failure of the network. The question that separates them is whether the model gave an answer:
+
+| What happens | Reason |
+|---|---|
+| The browser cannot connect to the proxy, or gets an error status, a rejection of its results or something out of the protocol | The live model could not be reached |
+| The proxy cannot connect to the provider, or gets an error status or a body that it cannot read, when it counts tokens or when it calls | The live model could not be reached |
+| The model answers with plain text, a cut or invalid ending, or arguments that no ending accepts | Unusable answer |
+| A limit or a decision with its own reason: off, cap, time, steps, input, declined | That reason |
+
+The reason does not say which part failed: a visitor can do nothing with it, and the details of an error could hold what was sent. The author does need it, so the proxy logs one category of a closed list, computed from the status or from the kind of failure and never from the message. An error that is not of the provider is logged as "proxy". The cost does not change: a call that was sent and has no known use stays at its maximum (D3).
+
+In the evals there is no proxy in between, so the reason can only come from the provider. Both reasons count as not correct, and the report gives a number for each. Without that, a bad day of the provider would look like a bad model.
+
 ## Risks / Trade-offs
 
 - **A limit of 30 seconds may cut good answers.** → The run fails with its reason and offers the fake. The review with measured times corrects the value.
 
 - **One visitor can spend the budget of the day.** → The loss is at most 0.50 US dollars and the fake still works. [Cloudflare advises against limiting by IP](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), and accounts are out of scope. Revisit if it happens.
-- **The model may not reach the thresholds.** → The change still ships, with the live model off and the report published. The author then decides on other instructions or another model, with a new held-out set if the old one has been used to tune.
+- **An outage of the provider during the held-out cases lowers their result.** → The report shows those runs apart, and they still count as not correct: leaving them out would be choosing which runs count after seeing them. The whole set can be run again, unchanged, only when that happened. The last report decides, so that a repetition is not a way to keep the best of several.
+- **The model may not reach the thresholds.** → The change still ships, with the live model off and the report published. The author then decides on other instructions or another model, with a new held-out set, because the old one can only be repeated unchanged.
 - **Published cases can end up in training data.** → Accepted for a demo of this size.
 - **The proxy is the first backend of the project.** → The page and the fake work without it. Rolling back is deploying the previous version.
 

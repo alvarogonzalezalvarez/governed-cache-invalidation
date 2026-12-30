@@ -9,10 +9,11 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 ## What Changes
 
 - **A choice of planner.** The fake stays the default. A visitor can choose the live model for a run, and edit the text of the request.
+- **Two steps with the live model.** "1. Choose what happened in the shop" keeps the scenarios, which set the content change and the starting state. "2. Tell the agent in your own words" is the text, with a collapsed list of what is in the shop. With the fake, the page stays as it is, except that a pending plan names its request.
 - **A proxy** on the Worker that serves the page. It holds the key, the instructions and the tool definitions, and runs at most 4 model calls per run. The tools still run in the browser, through the same MCP client.
 - **Spending limits that hold under concurrency**: each call reserves its maximum cost before it is sent, against a cap of 0.50 US dollars a day.
 - **A kill switch** that works without a deployment, and is off until the evals pass.
-- **A clear failure**: when the model is off, out of budget, slow or unusable, the page says which and offers the fake.
+- **A clear failure**: when the model is off, out of budget, slow or out of reach, or its answer is unusable, the page says which and offers the fake.
 - **A visible wait.** While the model plans, the panel says so, shows nothing of an earlier run, and the scenarios are disabled. A run without an outcome after 30 seconds ends as "no answer in time", and an answer that arrives later changes nothing.
 - **An honest statement of where things run.** With the live model, the page no longer says that everything runs in the browser: it says what does and what is sent to Anthropic.
 - **A check of "no purge needed".** After that answer, verification looks for stale objects, also when the request names no URL and nothing was inspected. If it finds any, the page says that the answer was wrong.
@@ -62,6 +63,16 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 13. A call without an answer is shown at the maximum cost of one call, as an upper limit, and its tokens as not known.
 14. While a live run waits, every control that starts a run is disabled, not only the scenarios. The disabled look keeps a contrast of 4.5:1 and does not depend on colour alone.
 15. There is no button to cancel the wait. It is reconsidered only if the limit goes above 30 seconds.
+
+## Assumptions approved by the author (G1, second amendment of 2026-12-30)
+
+16. With the live model, choosing a scenario starts no run and leaves the panel as it is, also when a plan waits for a decision. Only sending the text starts a run and discards the previous one. This changes two current requirements of `demo-interface`, which assumed that choosing always starts a run.
+17. "What is in the shop" gives names only: products by category, category listings, home page and checkout page. It leaves out prices, because the price of a product that changed would reveal it, and the sale banner, because it is not a page.
+18. "The live model could not be reached" also covers an error of the provider, such as an overload or a rejected key, because the model gave no answer. The page does not tell these causes apart. The proxy logs only a category of a closed list, never the message of the provider, a text or the key.
+19. The thresholds do not change: a run that could not reach the model counts as not correct, also in the held-out cases. These can be run again only if some run could not reach the model, complete and with the same model, instructions and time limit. Every report is published.
+20. While a plan waits for a decision, the panel shows the text of the request that it answers.
+
+Two details of the implementer fill what the approval leaves open, and the author can still change them: the last held-out report is the one that decides, and a pending plan names its request with both planners.
 
 This change states no facts about the author.
 
