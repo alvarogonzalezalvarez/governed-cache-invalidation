@@ -227,6 +227,20 @@ The proxy SHALL accept only the requests that the demo needs: starting a run wit
 - **WHEN** 10 minutes have passed since a run started
 - **THEN** the proxy holds nothing about it and rejects its results
 
+### Requirement: Limited texts
+
+The proxy SHALL limit the size of each tool result, and SHALL accept a result only with the shape that its tool returns, or as an error with a smaller limit. It SHALL limit the size of the final question or reason of the model. Every real result, question and reason SHALL fit in those limits.
+
+#### Scenario: Tool result out of its limits
+
+- **WHEN** a tool result is longer than its limit, or does not have the shape that the tool returns
+- **THEN** the proxy rejects it and nothing of it reaches the provider
+
+#### Scenario: Final text over the limit
+
+- **WHEN** the model ends with a question or a reason longer than the limit
+- **THEN** the run ends as failed with the reason "unusable answer", and the browser does not receive that text
+
 ### Requirement: Kill switch
 
 A setting that does not need a deployment SHALL turn live runs on and off. A missing or unreadable setting SHALL mean off. A change SHALL reach new calls within the propagation time of the platform, which the README SHALL state.

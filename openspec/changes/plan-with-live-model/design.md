@@ -22,7 +22,7 @@ The caches are in the browser, so the MCP client is too. Each step of a run is o
 
 The conversation stays in one Durable Object per run, which deletes itself after 10 minutes. The alternative, a proxy without state that receives the whole conversation each time, lets the browser forge it: the count of calls would be a suggestion, and anyone could use the proxy as a free chat. It also keeps the thinking blocks of the provider on the server, where they must be returned unchanged.
 
-Tool results still come from the browser, so a visitor can invent them. They only deceive their own run.
+Tool results still come from the browser, so a visitor can invent them. They only deceive their own run. D18 limits what fits in them.
 
 ### D2. How a run ends
 
@@ -270,10 +270,29 @@ The held-out references may have the error of `vat-change`, and no session can l
 
 Alternative: change `price-101` instead, so that a new price only changes the price object. Rejected, because the page and the listing of a shop show the price, and the scenarios of products 103, 108 and 110 follow the same rule.
 
+### D18. What fits in a result and in an answer
+
+Until now only the body of a request (100,000 characters) and the count of tokens limited what a visitor could send as a tool result, and only the 2,000 output tokens limited what came back. That was enough to give the model a long text of any kind and to read a long answer. The proxy now has a limit for each text, taken from the longest real one:
+
+| Text | Longest real one | Limit |
+|---|---|---|
+| Result of a tool | 2,535 characters: the blast radius of all the tags of the shop | 4,000 |
+| Error of a tool | 341 characters: a plan with four arguments that are not valid | 1,000 |
+| Final question or reason | 366 characters, in the 120 of the published reports | 600 |
+
+- **A result** over its limit, or without the shape that its tool returns, is rejected like any other request out of the protocol. The browser of the demo never sends one. `plan_invalidation` has no valid result, only errors, because a plan ends the run in the browser.
+- **A final text** over its limit ends the run as "unusable answer". The definition of the tool does not tell the limit to the model, because changing it would need a new held-out report (D16).
+- **Nothing is cut.** What fits reaches the model as before, so the held-out report still holds. A test checks that every real result and every published answer fits.
+
+**The risk that remains: results come from the browser and can be forged.** A visitor can still write their own text inside the fields of a valid result, or in an error. The proxy cannot tell, because the caches are in the browser (D1). The model can then be deceived, or used for something else in small pieces. What bounds it is the rest: the instructions and the tools are fixed, an answer is a tool call or a short text, a run has 4 calls and 30 seconds, and the day has its cap. A forged result cannot reach the caches of anybody else, or skip the policy or the approval.
+
+Alternative: run the tools in the proxy, over a copy of the shop. Rejected, because the caches would have to live there too, which is another architecture (ADR 0001).
+
 ## Risks / Trade-offs
 
 - **A limit of 30 seconds may cut good answers.** → The run fails with its reason and offers the fake. The review with measured times corrects the value.
 
+- **Tool results come from the browser and can be forged.** → Accepted. Their size and shape are limited, and they only deceive the run of whoever forges them (D18).
 - **One visitor can spend the budget of the day.** → The loss is at most 0.50 US dollars and the fake still works. [Cloudflare advises against limiting by IP](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), and accounts are out of scope. Revisit if it happens.
 - **An outage of the provider during the held-out cases lowers their result.** → The report shows those runs apart, and they still count as not correct: leaving them out would be choosing which runs count after seeing them. The whole set can be run again, unchanged, only when that happened. The last report decides, so that a repetition is not a way to keep the best of several.
 - **The model may not reach the thresholds.** → The change still ships, with the live model off and the report published. The author then decides on other instructions or another model, with a new held-out set (D16).
