@@ -354,20 +354,36 @@ A change in the model, the instructions, the tool definitions or the time limit 
 
 ### Requirement: Judging the live evals
 
-Plain code SHALL judge each run against a reference written before the first live run. A run
-is correct when its outcome is of the expected kind and, for a plan, when it reaches every
-object that the reference reaches and no other. The same cases SHALL run on a baseline of
-fixed rules without a model.
+Plain code SHALL judge each run against a reference written before the first live run. A run is correct when its outcome is of the expected kind and, for a plan, when it reaches every object that the reference reaches and no other, and the policy decides the same on both, with the same broken rules. The same cases SHALL run on a baseline of fixed rules without a model.
 
 #### Scenario: Another tag with the same effect
 
-- **WHEN** a plan uses tags that differ from the reference and reach the same objects
+- **WHEN** a plan uses tags that differ from the reference, reaches the same objects and gets the same decision of the policy
 - **THEN** the run is correct
 
 #### Scenario: Plan that reaches too much
 
 - **WHEN** a plan reaches every object of the reference and one more
 - **THEN** the run is not correct and the extra object is counted as unnecessary
+
+#### Scenario: Same objects, another decision
+
+- **WHEN** a plan reaches the same objects as the reference, and the policy rejects it only for the order of its layers
+- **THEN** the run is not correct, and the report tells the broken rule
+
+#### Scenario: Plan that the policy must block
+
+- **WHEN** a plan and its reference reach the same objects and break the same rules
+- **THEN** the run is correct
+
+### Requirement: Held-out cases kept apart
+
+The held-out cases and their reports SHALL be in files of their own. No other file of the working tree SHALL tell a text, a reference or a result of a held-out case before the instructions are final.
+
+#### Scenario: Adjusting the instructions
+
+- **WHEN** a session adjusts the instructions with the development cases and their reports
+- **THEN** it needs neither the file of the held-out cases nor their reports, and `handoff.md` forbids it to open them
 
 ### Requirement: Report of the live evals
 
@@ -381,6 +397,15 @@ each reason, and the versions of the model, of the instructions, of the tool def
 
 - **WHEN** a group of cases finishes
 - **THEN** the report has every figure above, or says that a figure does not apply
+
+### Requirement: Repetitions are not independent
+
+Every report SHALL warn that the 5 repetitions of a case are not independent, so the 95% interval can look more precise than it is.
+
+#### Scenario: Reading the interval
+
+- **WHEN** a report gives a 95% interval
+- **THEN** the warning is next to it
 
 ### Requirement: Evidence before opening it
 

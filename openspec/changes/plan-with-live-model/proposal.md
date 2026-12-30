@@ -73,6 +73,8 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 20. While a plan waits for a decision, the panel shows the text of the request that it answers.
 21. The last held-out report is the one that decides. A pending plan names its request with both planners.
 22. A change in the model, the instructions, the tool definitions or the time limit always needs a new held-out report. It needs new held-out cases if the last report did not reach the thresholds, or if its results were used to decide the change. If it reached them and the change has another reason, the same cases can be reused, and the new report gives the reason and says so.
+23. A run is correct only if the policy decides the same as with its reference, with the same broken rules. The instructions ask for the smallest right plan also when the policy will block it.
+24. The author accepted the 24 references on 2026-12-30, and changes four held-out cases by hand before the first live run. The instructions are adjusted in a new session that cannot open the held-out cases or their reports.
 
 This change states no facts about the author.
 

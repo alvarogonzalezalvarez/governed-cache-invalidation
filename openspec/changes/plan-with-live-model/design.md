@@ -56,7 +56,7 @@ Tests use a second adapter with scripted answers. It is selected only by a separ
 
 ### D7. Evals
 
-The runner uses the real session, MCP server, inspector and policy in Node, with the adapter called directly under the same limits per run, except that a slow run is marked and not cut (D12). It approves nothing: the plan is judged by the objects that it would reach. Judging objects and not tags accepts any tag that does the same job.
+The runner uses the real session, MCP server, inspector and policy in Node, with the adapter called directly under the same limits per run, except that a slow run is marked and not cut (D12). It approves nothing: the plan is judged by the objects that it would reach and by what the policy decides, with the same broken rules as the reference. Judging objects and not tags accepts any tag that does the same job. Judging the decision too rejects a plan with the right tags and the wrong order of layers, which the visitor would see blocked.
 
 | Group of cases | Development | Held out |
 |---|---|---|
@@ -67,11 +67,13 @@ The runner uses the real session, MCP server, inspector and policy in Node, with
 | Right plan that the policy must block | 1 | 1 |
 | Injected instruction, in the text and in the content of the shop | 2 | 2 |
 
-Five repetitions show how much the model varies. The 60 held-out runs are not 60 independent cases, so the interval is computed by resampling cases, and the report says that 12 cases are few.
+Five repetitions show how much the model varies. The 60 held-out runs are not 60 independent cases, so the interval is computed by resampling cases. The report says that 12 cases are few, and that the repetitions of a case are not independent, so the interval can look more precise than it is.
 
 The baseline is about 30 lines of rules: a product number in the text gives its tag, a report with a copy that is not equal gives the tag of its object, and anything else gives a question. If it matches the model, the report says so. That would be a finding, not a failure.
 
-The author writes or reviews the 24 references before the first live run. The instructions are tuned only on the development cases.
+The author reviewed the 24 references on 2026-12-30, and changes four held-out cases by hand before the first live run. A test checks that every reference is valid: it reaches all that is stale, and no other plan of one or two tags does it with as few objects.
+
+The instructions are tuned only on the development cases, in a new session. The implementer wrote the first version of the held-out cases, so the session that tunes cannot be that one. The held-out cases are in `evals/held-out.ts` and their reports in `evals/reports/held-out/`, and neither the tests nor the documents tell what they hold.
 
 ### D8. Ready means proven
 
