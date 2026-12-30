@@ -191,12 +191,17 @@ Once a run has ended, no answer that arrives for it SHALL change the panel, the 
 
 ### Requirement: Daily cap
 
-Before each call, the proxy SHALL reserve its maximum cost against a cap of 0.50 US dollars per UTC day. If the reservation does not fit, the call SHALL NOT be sent. When the provider reports the real use, the reservation SHALL be replaced by its cost. When the real use is unknown, the whole reservation SHALL stay spent.
+Before each call, the proxy SHALL reserve its maximum cost against a cap of 0.50 US dollars per UTC day. If the reservation does not fit, the call SHALL NOT be sent. Once the cap is reached, the proxy SHALL send nothing to the provider, not even to count its tokens. When the provider reports the real use, the reservation SHALL be replaced by its cost. When the real use is unknown, the whole reservation SHALL stay spent.
 
 #### Scenario: Concurrent calls at the limit
 
 - **WHEN** 20 calls arrive at once and the budget left fits only one
 - **THEN** exactly one is sent
+
+#### Scenario: Cap already reached
+
+- **WHEN** a run starts, or sends results, and the budget left does not fit a call
+- **THEN** the run ends with the reason "daily cap reached", and no text reaches the provider
 
 #### Scenario: Unknown cost
 

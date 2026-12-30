@@ -36,9 +36,11 @@ A tool for the ending avoids mixing tools with a JSON output format in the same 
 
 One Durable Object holds the spending of the UTC day in whole millionths of a dollar, never in decimals. ADR 0002 gives the arithmetic: one call reserves at most 0.0018 US dollars, so the cap covers at least 277 calls, or 69 full runs.
 
+Before anything goes to the provider, the proxy looks whether the budget has room for one more call. Counting is free but it sends the text, and the text of a run that cannot go on has no reason to leave. This look reserves nothing and decides only a refusal: another run can take the money before the count ends, so the reservation is still atomic and is the one that allows the call. In that race, the text of the run that loses has been counted.
+
 Before reserving, the proxy asks the token counting endpoint of the provider, which [is free and gives an estimate that can differ by a small amount](https://platform.claude.com/docs/en/build-with-claude/token-counting). It refuses a count over 7,800, so that the real input stays under 8,000. The reservation assumes the ceiling, and the real cost replaces it afterwards. Prompt caching stays off, because its writes cost more than the plain input price that the reservation assumes.
 
-Order of the checks: kill switch, shape of the request, run with its time limit (D12), token count, reservation, call. There are no automatic retries: each one would need its own reservation.
+Order of the checks: kill switch, shape of the request, run with its time limit (D12), room in the budget, token count, reservation, call. The author approved the look at the budget on 2026-12-30, after the review of the branch. There are no automatic retries: each one would need its own reservation.
 
 ### D4. Kill switch in Workers KV
 
