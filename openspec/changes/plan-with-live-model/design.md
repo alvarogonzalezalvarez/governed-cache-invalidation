@@ -159,6 +159,20 @@ Today `mount` in `src/ui/app.ts` has a `busy` flag that ignores a second click, 
 
 Their times do not include the browser or the proxy, so the review has to leave a margin. The review comes after the development cases and before the held-out ones, because the limit decides which runs are correct. From then on it is fixed: adjusting it in view of the held-out results would be tuning on them.
 
+**Final decision: the limit stays at 30 seconds.** The author accepted it on 2026-12-30, with the times of the two development reports that use the final instructions and "medium" effort (`2026-12-30T155824.726Z` and `2026-12-30T160700.574Z`), taken together:
+
+| Figure | Value |
+|---|---|
+| Runs | 120 |
+| Median | 4.3 s |
+| 95th percentile | 6.6 s |
+| Maximum | 11.0 s, in a run of `vat-change` with 3 calls |
+| Runs over 30 seconds | 0 |
+
+The figures leave out the browser and the proxy. Their margin is assumed to be 5 seconds, a little more than one for each of the 4 calls that a run can make. **It has not been measured.** With it, the slowest run would take 16 seconds. The reports are all of the same afternoon, so they do not show how much the provider varies from day to day, and the rest of the time covers that.
+
+The margin is checked after the deployment. Whatever that check finds, it does not change the limit of the held-out cases, which is 30 seconds. A different limit in the deployed proxy would be a new change, and would need a new held-out report (D16). As the limit does not go above 30 seconds, the button to cancel the wait stays out of scope.
+
 ### D13. What runs where
 
 The header says "Everything runs in your browser." With the live model that is false, also for a finished live run that is still in the panel after the visitor goes back to the fake. The sentence therefore depends on both the choice and the run in the panel. On opening, the fake is chosen and the sentence is true, so the longer text does not use the 31 px of D10.
