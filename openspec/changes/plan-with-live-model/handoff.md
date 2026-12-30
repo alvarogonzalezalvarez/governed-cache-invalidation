@@ -4,6 +4,8 @@ The author approved the proposal (G1) on 2026-12-29. The author approved the ame
 
 A third amendment (the VAT change: D17, assumptions 25 to 29, tasks 4.8 and 4.9) was approved by the author on 2026-12-30, after the first development report, with a precision about when a reference can be corrected (assumption 28).
 
+The author approved the fixes of the eight points of the review (section 6 of `tasks.md`) on 2026-12-30, on the condition that nothing that the model receives in a normal run changes.
+
 Suggested model for the implementation: Sonnet, and Opus for sections 1 and 3: the first because errors there cost money, the second because the specification cannot settle the visual result. Work on the branch `feat/plan-with-live-model`.
 
 ## Implementer session
