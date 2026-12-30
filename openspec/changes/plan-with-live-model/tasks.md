@@ -36,13 +36,13 @@ Each task names the check that proves it is done. Tasks marked **Author** need t
 - [x] 4.9 **Author:** check that no held-out reference has the error of D17: a new price that does not change all that shows it. Check: the author confirms it before 4.6, and `tests/evals/held-out.test.ts` passes.
 - [x] 4.4 **Author:** change four held-out cases by hand, and then run the development cases. A new session, which cannot open the held-out cases or their reports, adjusts the instructions with the development reports (`handoff.md`). After 4.8, and before that session starts, the author runs the development cases again with the same instructions. It counts and reports how many runs end in "too many steps". Check: `tests/evals/held-out.test.ts` passes before the first live run, and a report is committed for each run, with that count.
 - [x] 4.5 **Author:** review the limit of 30 seconds with the times of the last development report: median, 95th percentile, maximum and runs over the limit. The implementer proposes to keep it or a new value, with a margin for the browser and the proxy. Check: `design.md` records the figures and the value that the author accepts, before 4.6. If it changes, the specs, the code and the tests use the new one. If it goes above 30 seconds, the author also reconsiders a button to cancel the wait, which is out of scope until then. The value is fixed from here on, and is not adjusted in view of the held-out results.
-- [ ] 4.6 **Author:** run the held-out cases with the final instructions, once, or again under the rules of D16. Check: every report is committed, whatever its result.
-- [ ] 4.7 Test that `evals/ready.json`, when it exists, matches the deployed model, effort, instructions, tool definitions and time limit, and the last held-out report, which passes and has the same version of every case as `evals/held-out.ts` (D8, D16). Check: the test fails when one character of the instructions changes, when the effort changes, when the time limit changes, and when a held-out reference changes.
+- [x] 4.6 **Author:** run the held-out cases with the final instructions, once, or again under the rules of D16. Check: every report is committed, whatever its result.
+- [x] 4.7 Test that `evals/ready.json`, when it exists, matches the deployed model, effort, instructions, tool definitions and time limit, and the last held-out report, which passes and has the same version of every case as `evals/held-out.ts` (D8, D16). Check: the test fails when one character of the instructions changes, when the effort changes, when the time limit changes, and when a held-out reference changes.
 
 ## 5. Close
 
-- [ ] 5.1 Update the README (planners, limits, kill switch and its delay, how to run the evals, latest result) and `AGENTS.md` (structure, commands, and the wording about v1 and about running entirely in the browser). Check: every path and command that they name exists.
-- [ ] 5.2 Run `pnpm verify`. Check: it passes without a key and without calls to the provider.
+- [x] 5.1 Update the README (planners, limits, kill switch and its delay, how to run the evals, latest result) and `AGENTS.md` (structure, commands, and the wording about v1 and about running entirely in the browser). Check: every path and command that they name exists.
+- [x] 5.2 Run `pnpm verify`. Check: it passes without a key and without calls to the provider.
 
 ## Workflow follow-up
 
