@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import {
   approve,
+  ask,
   CHECKOUT,
   choose,
   failNext,
@@ -116,5 +117,17 @@ for (const [scenario, heading] of [
   }) => {
     await choose(page, scenario, heading);
     expect(await check(page, "chosen")).toEqual([]);
+  });
+}
+
+for (const [name, scenario, text, heading] of [
+  ["with a plan", PRICE, "Product 101 has a new price", /Accepted/],
+  ["contradicted by the verification", PRICE, "[nothing]", /^Verification contradicts/],
+  ["contradicted by the inspection", OLD_NAME, "[nothing]", /^The inspection contradicts/],
+  ["failed", OLD_NAME, "[decline]", /declined the request/],
+] as const) {
+  test(`every term in view is defined in a live run ${name}`, async ({ page }) => {
+    await ask(page, scenario, text, heading);
+    expect(await check(page, name)).toEqual([]);
   });
 }

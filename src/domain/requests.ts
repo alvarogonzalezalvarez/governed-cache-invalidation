@@ -1,4 +1,4 @@
-import type { Catalogue, Edit } from "./catalogue.ts";
+import { CATEGORIES, type Catalogue, type Edit } from "./catalogue.ts";
 import { HOUR, MINUTE } from "./clock.ts";
 import type { PastEvent } from "./world.ts";
 
@@ -37,7 +37,11 @@ export const REQUESTS: readonly DemoRequest[] = [
   {
     id: "vat-change",
     text: "The VAT rate changed: update every Spanish price.",
-    changes: (catalogue) => ids(catalogue, "price:es"),
+    // The pages and the listings show the prices, as in the scenarios of one product.
+    changes: (catalogue) => [
+      ...ids(catalogue, "price:es"),
+      ...CATEGORIES.flatMap((category) => ids(catalogue, `category:${category}`)),
+    ],
   },
   {
     id: "legal-footer",

@@ -1,4 +1,4 @@
-import type { NoPlan, Planner, PlannerAnswer, ProposedPlan } from "./planner.ts";
+import { parsePlan, type NoPlan, type Planner, type PlannerAnswer } from "./planner.ts";
 
 const ORIGIN_FIRST = ["redis", "varnish", "akamai"];
 
@@ -9,7 +9,13 @@ type Script = readonly string[] | NoPlan;
 const SCRIPTS: Readonly<Record<string, Script>> = {
   "price-101": ["product:101"],
   "rename-103": ["product:103"],
-  "vat-change": ["price:es"],
+  "vat-change": [
+    "price:es",
+    "category:shoes",
+    "category:bags",
+    "category:jackets",
+    "category:hats",
+  ],
   "legal-footer": ["layout:global"],
   "checkout-copy": ["page:checkout"],
   "some-price": {
@@ -57,15 +63,4 @@ export function createFakePlanner(scripts: Readonly<Record<string, Script>> = SC
       return { kind: "plan", plan: parsePlan(result.structuredContent) };
     },
   };
-}
-
-const strings = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === "string");
-
-function parsePlan(value: unknown): ProposedPlan {
-  if (typeof value === "object" && value && "tags" in value && "layerOrder" in value) {
-    const { tags, layerOrder } = value;
-    if (strings(tags) && strings(layerOrder)) return { tags, layerOrder };
-  }
-  throw new Error("plan_invalidation returned no plan");
 }

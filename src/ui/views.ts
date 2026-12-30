@@ -17,6 +17,7 @@ import type { TraceStep } from "../domain/trace.ts";
 import { keyOf } from "../domain/urls.ts";
 import type { StaleObjects } from "../domain/verification.ts";
 import type { World } from "../domain/world.ts";
+import { RUN_LIMIT_MS, type Failure, type Usage } from "../protocol/live.ts";
 import { button, h } from "./dom.ts";
 import type { Run, RunOutcome } from "./session.ts";
 
@@ -44,6 +45,8 @@ export interface Actions {
   readonly approve: () => void;
   readonly decline: () => void;
   readonly retry: () => void;
+  /** Runs the same scenario with the fake, after a live run that failed. */
+  readonly useFake: () => void;
 }
 
 const steps = <Kind extends TraceStep["kind"]>(run: Run, kind: Kind) =>
@@ -77,20 +80,42 @@ function results(run: Run): LayerResult[] {
 }
 
 interface Heading {
-  readonly tone: "ok" | "bad" | "warn" | "ask";
+  readonly tone: "ok" | "bad" | "warn" | "ask" | "wait";
   readonly title: string;
 }
 
+const FAILURES: Readonly<Record<Failure, string>> = {
+  off: "The live model is off.",
+  "daily-cap": "The live model has reached its daily cap.",
+  "no-answer-in-time": "The live model gave no answer in time.",
+  unreachable: "The live model could not be reached.",
+  declined: "The live model declined the request.",
+  "too-many-steps": "The live model needed too many steps.",
+  "input-too-large": "The input for the live model was too large.",
+  "unusable-answer": "The live model gave an unusable answer.",
+};
+
 /** The heading of a run without a plan: what the agent answered, and whether to believe it. */
-function answered(answer: RunOutcome): Heading {
-  if (answer.kind === "question") return { tone: "ask", title: answer.question };
-  if (answer.kind === "plan") throw new Error("The run has a plan.");
-  return answer.contradictedBy.length > 0
-    ? {
-        tone: "warn",
-        title: `The inspection contradicts the agent, which said: “${answer.reason}”`,
+function answered({ outcome: answer, status }: Run): Heading {
+  switch (answer.kind) {
+    case "question":
+      return { tone: "ask", title: answer.question };
+    case "planning":
+      return { tone: "wait", title: "The live model is planning…" };
+    case "failed":
+      return { tone: "bad", title: `${FAILURES[answer.reason]} Nothing was purged.` };
+    case "no-purge": {
+      if (status !== "contradicted") {
+        return { tone: "ok", title: `No purge needed. ${answer.reason}` };
       }
-    : { tone: "ok", title: `No purge needed. ${answer.reason}` };
+      const by = answer.contradictedBy.length > 0 ? "The inspection" : "Verification";
+      return { tone: "warn", title: `${by} contradicts the agent, which said: “${answer.reason}”` };
+    }
+    case "plan":
+      throw new Error("The run has a plan.");
+    default:
+      return answer satisfies never;
+  }
 }
 
 /** The heading of the panel: how the run stands, in words. */
@@ -99,7 +124,9 @@ export function outcome(run: Run): Heading {
     case "question":
     case "no-purge":
     case "contradicted":
-      return answered(run.outcome);
+    case "planning":
+    case "failed":
+      return answered(run);
     case "awaiting-approval":
       return { tone: "ask", title: "Accepted by the policy. Do you approve it?" };
     case "blocked":
@@ -649,9 +676,10 @@ export function panelView(run: Run, world: World, actions: Actions) {
             ? [h("p", { class: "actions" }, button("Retry", actions.retry))]
             : []),
         ]
-      : [...answerView(answer), ...inspected];
-  const trace = traceDetails(run);
-  const text = [outcome(run).title, ...[...parts, trace].map(textInView)].join(" ");
+      : [...answerView(run, answer, world, actions), ...inspected];
+  // While the model plans, there is no use to tell and the trace is not complete.
+  const last = answer.kind === "planning" ? [] : [usageView(run), traceDetails(run)];
+  const text = [outcome(run).title, ...[...parts, ...last].map(textInView)].join(" ");
   // A plan shows its blast radius without the words, and a report may use both terms once open.
   const always: Term[] = [
     ...(answer.kind === "plan" ? (["Blast radius"] as const) : []),
@@ -659,7 +687,7 @@ export function panelView(run: Run, world: World, actions: Actions) {
       ? (["Node", "Fresh answer"] as const)
       : []),
   ];
-  return [...parts, ...definitionsView(text, always), trace];
+  return [...parts, ...definitionsView(text, always), ...last];
 }
 
 /** What the policy said, when the heading does not say all of it. */
@@ -671,27 +699,99 @@ function verdictView(run: Run, { impact, verdict }: Review) {
     : [h("p", { class: "verdict" }, "The policy had accepted this plan.")];
 }
 
-function answerView(answer: Exclude<RunOutcome, { kind: "plan" }>) {
-  if (answer.kind === "question") {
-    return [
-      h(
-        "p",
-        { class: "answer" },
-        "The agent asks this instead of guessing a plan. Nothing was purged.",
-      ),
-      h("p", {}, "This demo ends at the question. Choose another scenario to go on."),
-    ];
+const answerText = (...text: readonly string[]) => h("p", { class: "answer" }, text.join(" "));
+
+function answerView(
+  run: Run,
+  answer: Exclude<RunOutcome, { kind: "plan" }>,
+  { catalogue }: World,
+  { useFake }: Actions,
+) {
+  switch (answer.kind) {
+    case "question":
+      return [
+        answerText("The agent asks this instead of guessing a plan. Nothing was purged."),
+        h("p", {}, "This demo ends at the question. Choose another scenario to go on."),
+      ];
+    case "planning":
+      return [answerText(`Its answer comes here, in ${RUN_LIMIT_MS / 1000} seconds at most.`)];
+    case "failed":
+      return [
+        answerText("This run has no plan. The simulated model can run the same scenario."),
+        h("p", { class: "actions" }, button("Run it with the simulated model", useFake)),
+      ];
+    case "no-purge":
+      return run.status === "contradicted"
+        ? contradictionView(run, answer.contradictedBy, catalogue)
+        : [
+            answerText(
+              "The agent made no plan, so there is nothing to approve. Nothing was purged.",
+            ),
+          ];
+    default:
+      return answer satisfies never;
   }
-  const found = answer.contradictedBy;
+}
+
+/** Who found that a purge was needed after all, and where. */
+function contradictionView(run: Run, copies: readonly string[], catalogue: Catalogue) {
+  const found = results(run).filter(({ stale }) => stale.length > 0);
+  const keys = [...new Set(found.flatMap(({ stale }) => stale))];
+  const inspected =
+    copies.length > 0
+      ? [`the inspection found a copy that is not equal in ${inWords(copies)}`]
+      : [];
+  const verified =
+    keys.length > 0
+      ? [
+          `verification found ${keys.length} stale ${keys.length === 1 ? "object" : "objects"} in ${names(found.map(({ layer }) => layer))}`,
+        ]
+      : [];
   return [
-    h(
-      "p",
-      { class: "answer" },
-      found.length > 0
-        ? `The agent said that no purge is needed, but the inspection found a copy that is not equal in ${new Intl.ListFormat("en-GB").format(found)}. Nothing was purged.`
-        : "The agent made no plan, so there is nothing to approve. Nothing was purged.",
+    answerText(
+      `The agent said that no purge is needed, but ${[...inspected, ...verified].join(", and ")}. Nothing was purged.`,
     ),
-  ];
+    keys.length > 0 &&
+      h(
+        "ul",
+        { class: "objects", "data-testid": "stale" },
+        keys.map((key) => h("li", {}, catalogue.get(key)?.title ?? key, " ", code(key))),
+      ),
+  ].filter((view) => view !== false);
+}
+
+const number = new Intl.NumberFormat("en-GB");
+const plural = (count: number, one: string): string =>
+  `${number.format(count)} ${one}${count === 1 ? "" : "s"}`;
+
+/** Model, calls, tokens, cost and time. What the provider did not report is said to be unknown. */
+function usageText(step: Extract<TraceStep, { kind: "model" }>): string {
+  const { model, usage, seconds, callsAtMost = false } = step;
+  const { calls, input, output, cost, unknown }: Usage = usage;
+  const tokens = `${plural(input, "input token")}, ${plural(output, "output token")}`;
+  // Six decimals are the millionths in which the cost is counted.
+  const dollars = `${unknown > 0 ? "at most " : ""}$${(cost / 1e6).toFixed(cost === 0 ? 2 : 6)}`;
+  const which =
+    unknown === calls ? (calls === 1 ? "that call" : "those calls") : plural(unknown, "call");
+  const missing = callsAtMost
+    ? " It is not known whether the last call was made, so the calls and the cost are upper limits."
+    : unknown === 0
+      ? ""
+      : ` The tokens of ${which} are not known, so the cost is an upper limit.`;
+  const known = unknown === calls && calls > 0 ? "tokens not known" : tokens;
+  return `${model}, ${callsAtMost ? "at most " : ""}${plural(calls, "call")}, ${known}, ${dollars}, ${seconds.toFixed(1)}\u00a0s.${missing}`;
+}
+
+/** What the run cost, or that it used no model. */
+function usageView(run: Run) {
+  const used = steps(run, "model").at(-1);
+  return h(
+    "p",
+    { class: "usage", "data-testid": "usage" },
+    used
+      ? [h("strong", {}, "Live model: "), usageText(used)]
+      : "This run used no model: the agent is simulated.",
+  );
 }
 
 /** The plan, what it would purge, and the decision while it waits for one. */
@@ -717,6 +817,7 @@ function planView(run: Run, { plan, impact }: Review, world: World, actions: Act
     return known ? LAYER_NAMES[known] : name;
   });
 
+  const [asked] = steps(run, "request");
   return [
     h(
       "p",
@@ -746,7 +847,10 @@ function planView(run: Run, { plan, impact }: Review, world: World, actions: Act
             button("Approve and purge", actions.approve),
             button("Reject", actions.decline),
           ),
-        ]
+          // The scenario and the text outside the panel can change while the plan waits. It goes
+          // below the decision, because a long text above would push the decision out of view.
+          asked && h("p", { class: "asked" }, h("strong", {}, "Request: "), `“${asked.text}”`),
+        ].filter((view) => view !== undefined)
       : []),
   ];
 }
@@ -769,6 +873,10 @@ function describeStep(step: TraceStep): [title: string, detail: string] {
       ];
     case "question":
       return ["Question", step.question];
+    case "model":
+      return ["Live model", usageText(step)];
+    case "failed":
+      return ["No outcome", FAILURES[step.reason]];
     case "mcp-call":
       return ["MCP call", `${step.tool} ${JSON.stringify(step.args)}`];
     case "plan":

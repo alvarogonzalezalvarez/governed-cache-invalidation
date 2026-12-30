@@ -91,3 +91,35 @@ export async function expectResult(page: Page, rows: readonly string[]): Promise
     ),
   ).toEqual(rows);
 }
+
+export const LIVE = "Live model, Claude Haiku 5.5";
+export const PLANNING = "The live model is planning…";
+export const live = (page: Page) => page.getByRole("radio", { name: LIVE });
+export const fake = (page: Page) => page.getByRole("radio", { name: "Simulated model" });
+export const request = (page: Page) =>
+  page.getByRole("textbox", { name: "2. Tell the agent in your own words" });
+export const send = (page: Page) => page.getByRole("button", { name: "Send to the live model" });
+export const useFake = (page: Page) =>
+  page.getByRole("button", { name: "Run it with the simulated model" });
+export const usage = (page: Page) => page.getByTestId("usage");
+export const shopList = (page: Page) => page.locator(".shop-list");
+export const waiting = (page: Page) => page.getByText("The scenarios are disabled while");
+export const scenarios = (page: Page) =>
+  page.getByRole("region", { name: /Choose/ }).locator(".scenarios button");
+
+/**
+ * Sends a text about the scenario to the live model, and waits for the heading. The scripted model
+ * of `tests/worker` does what the text says between brackets.
+ */
+export async function ask(
+  page: Page,
+  scenario: RegExp,
+  text: string,
+  heading: RegExp | string,
+): Promise<void> {
+  await live(page).check();
+  await page.getByRole("button", { name: scenario }).click();
+  await request(page).fill(text);
+  await send(page).click();
+  await expect(outcome(page)).toContainText(heading);
+}

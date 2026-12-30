@@ -25,8 +25,14 @@
           {
             "patterns": [
               {
-                "group": ["**/agent/**", "**/mcp/**", "**/ui/**", "@modelcontextprotocol/*"],
-                "message": "src/domain is plain TypeScript: it must not depend on the agent, MCP or the UI."
+                "group": [
+                  "**/agent/**",
+                  "**/mcp/**",
+                  "**/ui/**",
+                  "**/worker/**",
+                  "@modelcontextprotocol/*"
+                ],
+                "message": "src/domain is plain TypeScript: it must not depend on the agent, MCP, the UI or the proxy."
               }
             ]
           }
@@ -45,6 +51,7 @@
                   "**/agent/**",
                   "**/mcp/**",
                   "**/ui/**",
+                  "**/worker/**",
                   "@modelcontextprotocol/*",
                   "**/blast-radius*",
                   "**/catalogue*",
@@ -73,8 +80,14 @@
           {
             "patterns": [
               {
-                "group": ["**/domain/**", "**/mcp/**", "**/ui/**", "@modelcontextprotocol/server"],
-                "message": "The agent reaches the demo only through the MCP client it is given."
+                "group": [
+                  "**/domain/**",
+                  "**/mcp/**",
+                  "**/ui/**",
+                  "**/worker/**",
+                  "@modelcontextprotocol/server"
+                ],
+                "message": "The agent reaches the demo only through the MCP client it is given, and the model only through the requests to the proxy."
               }
             ]
           }
@@ -97,9 +110,26 @@
                   "**/visit*",
                   "**/world*",
                   "**/agent/**",
-                  "**/ui/**"
+                  "**/ui/**",
+                  "**/worker/**"
                 ],
                 "message": "The MCP server exposes read and plan tools only: it must not reach the executor or the refill, nor start an inspection."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/ui/**/*.ts", "src/protocol/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/worker/**"],
+                "message": "The browser never loads the proxy or the adapter of a provider."
               }
             ]
           }

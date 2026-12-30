@@ -134,3 +134,45 @@ describe("planner failure after an inspection", () => {
     expect(fingerprint(session.world.layers)).toBe(fingerprint(createWorld().layers));
   });
 });
+
+/** A run with this answer, and its verifications. It checks that nothing changed a layer. */
+const startVerified = async (id: string, answer: PlannerAnswer = noPurge) => {
+  const { plan, seen } = planner(answer, () => session);
+  const session: Session = new Session({ plan });
+  const run = await session.start(id);
+  const verified = run.trace.filter((step) => step.kind === "verification");
+  expect(fingerprint(session.world.layers)).toBe(seen[0]);
+  return { run, verified };
+};
+
+describe("verified answer without a purge", () => {
+  it("is contradicted when the price of product 101 is stale in the three layers", async () => {
+    const { run, verified } = await startVerified("price-101");
+    expect(run.status).toBe("contradicted");
+    expect(verified).toHaveLength(1);
+    expect(verified[0]).toMatchObject({ after: "answer" });
+    const stale = verified.flatMap((step) => Object.values(step.stale));
+    expect(stale.every((keys) => keys.length > 0)).toBe(true);
+    expect(new Set(stale.flat()).size).toBe(3);
+    expect(outcome(run)).toMatchObject({
+      tone: "warn",
+      title: "Verification contradicts the agent, which said: “All is well.”",
+    });
+  });
+
+  it("is not contradicted for the page of product 120", async () => {
+    const { run, verified } = await startVerified("check-120");
+    expect(run.status).toBe("no-purge");
+    expect(verified).toEqual([
+      { kind: "verification", after: "answer", stale: { redis: [], varnish: [], akamai: [] } },
+    ]);
+  });
+
+  it("does not follow a question", async () => {
+    const { verified } = await startVerified("price-101", {
+      kind: "question",
+      question: "Which one?",
+    });
+    expect(verified).toEqual([]);
+  });
+});

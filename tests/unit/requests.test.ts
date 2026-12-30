@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LAYER_ORDER, type HeldCopy } from "../../src/domain/layers.ts";
-import { REQUESTS } from "../../src/domain/requests.ts";
+import { createCatalogue } from "../../src/domain/catalogue.ts";
+import { changedBy, REQUESTS } from "../../src/domain/requests.ts";
 import { createWorld } from "../../src/domain/world.ts";
 
 const brief = (copy: HeldCopy | undefined) =>
@@ -21,6 +22,28 @@ function prepare(id: string) {
   });
   return { layers, holds };
 }
+
+/** The page, the price and the listing of each product. */
+const showing = (products: readonly number[], listings: readonly string[]) =>
+  [
+    ...products.flatMap((product) => [`product:${product}`, `price:es:${product}`]),
+    ...listings.map((category) => `listing:${category}`),
+  ].toSorted();
+
+describe("a new price", () => {
+  const every = Array.from({ length: 24 }, (_, i) => 101 + i);
+  it.each([
+    ["price-101", 3, showing([101], ["shoes"])],
+    ["some-price", 3, showing([110], ["bags"])],
+    ["vat-change", 52, showing(every, ["shoes", "bags", "jackets", "hats"])],
+  ] as const)("%s: changes the %i objects that show it, and no other", (id, size, expected) => {
+    const request = REQUESTS.find((candidate) => candidate.id === id);
+    if (!request) throw new Error(`Unknown request: ${id}`);
+    const changed = changedBy(request, createCatalogue());
+    expect(changed).toHaveLength(size);
+    expect(changed.toSorted()).toEqual(expected);
+  });
+});
 
 describe("prepared scenarios", () => {
   it("old-name-108: the page is old in one node and in the CDN, and the rest is fresh", () => {

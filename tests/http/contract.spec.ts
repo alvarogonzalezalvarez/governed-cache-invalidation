@@ -39,3 +39,31 @@ test("does not let browsers keep the error of a missing asset", async ({ request
 test("answers 404 for an unknown path", async ({ request }) => {
   expect((await request.get("/no-such-page")).status()).toBe(404);
 });
+
+// These send no valid text while the switch is on, so they never call a model.
+test("the proxy answers with its own headers, and only to the requests of the demo", async ({
+  request,
+}) => {
+  const answers = [
+    await request.post("/api/runs", { data: { text: "", model: "another" } }),
+    await request.post(`/api/runs/${"0".repeat(64)}/results`, { data: { results: [] } }),
+    await request.get("/api/runs"),
+    await request.get("/api/no-such-path"),
+  ];
+  for (const answer of answers) {
+    expect(answer.headers()["cache-control"]).toBe("no-store");
+    expect(answer.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(answer.headers()["content-type"]).toContain("application/json");
+    expect(await answer.text()).not.toContain('"tools"');
+  }
+  expect(answers.slice(2).map((answer) => answer.status())).toEqual([405, 404]);
+});
+
+test("without a setting the live model is off", async ({ request }) => {
+  test.skip(process.env["CONTRACT_BASE_URL"] !== undefined, "A deployment can have it on.");
+  const answer = await request.post("/api/runs", { data: { text: "A text" } });
+  expect(await answer.json()).toMatchObject({
+    step: { kind: "failed", reason: "off" },
+    usage: { calls: 0, cost: 0 },
+  });
+});

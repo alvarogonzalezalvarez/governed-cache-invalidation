@@ -4,7 +4,7 @@ import type { Planner } from "../../src/agent/planner.ts";
 import { changeContent } from "../../src/domain/catalogue.ts";
 import { LAYER_ORDER, type LayerName, type Layers } from "../../src/domain/layers.ts";
 import { Session, type Run } from "../../src/ui/session.ts";
-import { panelView } from "../../src/ui/views.ts";
+import { outcome, panelView } from "../../src/ui/views.ts";
 
 /** What the views use of an element, so that a run that the page cannot reach can be drawn. */
 class FakeElement {
@@ -85,6 +85,7 @@ function draw(session: Session, run: Run) {
     approve: nothing,
     decline: nothing,
     retry: nothing,
+    useFake: nothing,
   })) {
     if (!(view instanceof FakeElement)) throw new Error("The view is not made of fake elements.");
     root.append(view);
@@ -396,5 +397,33 @@ describe("two current inspections", () => {
       [`Show ${parts}`, `Hide ${parts}`, " for /es/product/108"],
       [`Show ${parts}`, `Hide ${parts}`, " for /es/product/103"],
     ]);
+  });
+});
+
+describe("the text of a planner", () => {
+  it("only chooses which definitions are shown, and creates no element", async () => {
+    const title = 'Is it the <b>node</b> or the refill? <img src="x" onerror="alert(1)">';
+    const session = new Session({ plan: async () => ({ kind: "question", question: title }) });
+    const run = await session.start("some-price");
+    expect(outcome(run).title).toBe(title);
+    const { ofTag } = draw(session, run);
+    expect(ofTag("dt")).toEqual(["Node", "Refill"]);
+    // The words are those of the same terms in a run of the fake, whatever this planner says.
+    const fixed = (await panel("old-name-108")).ofTag("dd");
+    for (const words of ofTag("dd")) expect(fixed).toContain(words);
+    expect([...ofTag("b"), ...ofTag("img")]).toEqual([]);
+
+    // The fake leads to neither of them in the same scenario.
+    const fake = new Session();
+    expect(draw(fake, await fake.start("some-price")).ofTag("dt")).toEqual([]);
+  });
+
+  it("is shown literally in the body and in the trace too", async () => {
+    const reason = "The <i>node</i> did a refill.";
+    const session = new Session({ plan: async () => ({ kind: "no-purge", reason }) });
+    const { ofTag, text } = draw(session, await session.start("price-101"));
+    expect(ofTag("i")).toEqual([]);
+    expect(text).toContain(reason);
+    expect(ofTag("dt")).toEqual(["Node", "Refill"]);
   });
 });

@@ -139,7 +139,7 @@ test("the trace of a run without a plan is complete", async ({ page }) => {
   const kinds = await trace(page).evaluateAll((steps) =>
     steps.map((step) => step.getAttribute("data-kind")),
   );
-  expect(kinds).toEqual(["request", "inspection", "mcp-call", "no-purge"]);
+  expect(kinds).toEqual(["request", "inspection", "mcp-call", "verification", "no-purge"]);
 });
 
 test("the keyboard reaches the outcome of a run without a plan", async ({ page }) => {

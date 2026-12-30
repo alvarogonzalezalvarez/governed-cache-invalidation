@@ -15,7 +15,9 @@ const affected = (run: Run) => planned(run).impact.map(({ keys, total }) => [key
 
 /** The steps after the policy. A verification is named after what it follows. */
 const kinds = (run: Run) =>
-  run.trace.slice(6).map((step) => (step.kind === "verification" ? step.after : step.kind));
+  run.trace
+    .slice(run.trace.findIndex(({ kind }) => kind === "policy") + 1)
+    .map((step) => (step.kind === "verification" ? step.after : step.kind));
 
 describe("planner failure", () => {
   it("leaves content and layers as they were", async () => {

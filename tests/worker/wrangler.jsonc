@@ -1,0 +1,21 @@
+// The page and the proxy with a scripted model instead of a provider. Only for tests: it needs no
+// key, and is never deployed.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "governed-cache-invalidation-tests",
+  "main": "./index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "assets": {
+    "directory": "../../dist",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"],
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "BUDGET", "class_name": "Budget" },
+      { "name": "RUNS", "class_name": "Run" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget", "Run"] }],
+}

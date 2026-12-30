@@ -6,13 +6,17 @@
     <title>Governed cache invalidation</title>
     <meta
       name="description"
-      content="An agent plans a cache purge by tags, a deterministic policy checks it, a human approves it. Everything is simulated."
+      content="An agent plans a cache purge by tags, a deterministic policy checks it, a human approves it. The shop and the caches are simulated."
     />
     <link rel="stylesheet" href="/src/ui/styles.css" />
   </head>
   <body>
     <main id="app">
-      <noscript>This demo needs JavaScript: it runs entirely in your browser.</noscript>
+      <noscript
+        >This demo needs JavaScript: the shop, its caches and the checks run in your browser. Only
+        if you choose the live model, the text of the request and the results of its tools are sent
+        to Anthropic.</noscript
+      >
     </main>
     <script type="module" src="/src/ui/main.ts"></script>
   </body>
