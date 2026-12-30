@@ -48,14 +48,14 @@ Each task names the check that proves it is done. Tasks marked **Author** need t
 
 The review of the branch found these eight points, none blocking. None of them changes what the model receives in a normal run: the model, its effort, the instructions, the tool definitions and the cases keep the versions of the held-out report.
 
-- [ ] 6.1 Limit the size and the shape of what the proxy takes from the browser and gives to it (D18). Check: tests at each limit and over it, a test that the real results of every tool fit for every scenario and case, and a test that every question and reason of the reports fits.
-- [ ] 6.2 Look for room in the budget before the tokens are counted (D3). Check: with the cap reached, the provider receives nothing, neither to count nor to answer, and 20 calls at once still send one.
-- [ ] 6.3 "Run it with the simulated model" also marks the scenario that it runs. Check: a browser test that chooses another scenario before using it.
-- [ ] 6.4 Keep the edited text when the visitor changes planner and comes back (D14). Check: a browser test, which also finds the text replaced when another scenario is chosen.
-- [ ] 6.5 Stop reading a body as soon as it passes the limit. Check: a test with a body that never ends, which counts what is read of it.
-- [ ] 6.6 Say "at most" for a call that may not exist, because the proxy could not be reached (D15). Check: tests of the first call and of a later one, and a browser test of the text.
-- [ ] 6.7 Pin thinking, tool choice and strict tools in `evals/ready.json` (D8). Check: a test per value that fails when it changes, and the request to the provider is the same byte by byte.
-- [ ] 6.8 Say in the README and in D7 that the effort was added to the first development report afterwards. Check: the difference of that commit has nothing else in the report.
+- [x] 6.1 Limit the size and the shape of what the proxy takes from the browser and gives to it (D18). Check: tests at each limit and over it, a test that the real results of every tool fit for every scenario and case, and a test that every question and reason of the reports fits.
+- [x] 6.2 Look for room in the budget before the tokens are counted (D3). Check: with the cap reached, the provider receives nothing, neither to count nor to answer, and 20 calls at once still send one.
+- [x] 6.3 "Run it with the simulated model" also marks the scenario that it runs. Check: a browser test that chooses another scenario before using it.
+- [x] 6.4 Keep the edited text when the visitor changes planner and comes back (D14). Check: a browser test, which also finds the text replaced when another scenario is chosen.
+- [x] 6.5 Stop reading a body as soon as it passes the limit. Check: a test with a body that never ends, which counts what is read of it.
+- [x] 6.6 Say "at most" for a call that may not exist, because the proxy could not be reached (D15). Check: tests of the first call and of a later one, and a browser test of the text.
+- [x] 6.7 Pin thinking, tool choice and strict tools in `evals/ready.json` (D8). Check: a test per value that fails when it changes, and the request to the provider is the same byte by byte.
+- [x] 6.8 Say in the README and in D7 that the effort was added to the first development report afterwards. Check: the difference of that commit has nothing else in the report.
 
 ## Workflow follow-up
 
