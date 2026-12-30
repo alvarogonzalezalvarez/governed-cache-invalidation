@@ -264,6 +264,11 @@ When a live run cannot give a valid outcome, the page SHALL name the reason in p
 - **WHEN** a live run is refused because of the daily cap
 - **THEN** the page says so, and one action runs the scenario with the fake
 
+#### Scenario: Another scenario is marked
+
+- **WHEN** a live run has failed, the visitor chooses another scenario, and then uses the action of the failed run
+- **THEN** the fake runs the scenario of the failed run, and that scenario is the one that is marked
+
 ### Requirement: Out of reach is not unusable
 
 "The live model could not be reached" SHALL cover every failure of the network, of the proxy or of the provider that leaves the run without an answer of the model, unless another reason of the list describes it. "Unusable answer" SHALL be given only for an answer that the model did give.
