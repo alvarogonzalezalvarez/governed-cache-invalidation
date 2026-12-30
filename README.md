@@ -54,6 +54,8 @@ The live model has to pass an eval before visitors can use it. Plain code, not a
 
 A baseline of fixed rules, without a model, gets 8 of the 12 cases right. The median run took 4.4 seconds and the slowest 6.6, without the browser or the proxy. The 60 runs cost 0.05 US dollars.
 
+In eight manual runs on the deployed demo on 2026-12-31, the live model took from 4.3 to 7.7 seconds, browser and proxy included: a first measure, not a benchmark.
+
 **What this result does not prove:**
 
 - It is 12 cases and not 60. Each one ran 5 times, and the repetitions of a case are not independent. The report gives an interval of 100% to 100% only because no run failed: it does not mean that the model is always right.
