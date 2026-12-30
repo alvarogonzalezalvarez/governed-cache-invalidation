@@ -67,6 +67,86 @@ A run SHALL make at most 4 model calls, counted by the proxy. Each call SHALL ha
 - **WHEN** the same tool results arrive twice
 - **THEN** only one model call is made
 
+### Requirement: Time limit of a run
+
+A live run that has no outcome 30 seconds after its text was sent SHALL end as failed with the reason "no answer in time". The limit SHALL cover the whole run and not each call. The proxy SHALL make no model call for a run after that time, and SHALL NOT wait longer for one that it has already sent.
+
+#### Scenario: No outcome in time
+
+- **WHEN** 30 seconds pass since the text was sent and the run has no plan, question or reason not to purge
+- **THEN** the run ends with the reason "no answer in time", and the page offers the same scenario with the fake
+
+#### Scenario: Several calls
+
+- **WHEN** each call of a run answers in less than 30 seconds, and together they take longer without an outcome
+- **THEN** the run ends 30 seconds after the text was sent
+
+#### Scenario: Results after the limit
+
+- **WHEN** tool results reach the proxy more than 30 seconds after the run started
+- **THEN** the proxy rejects them and calls no model
+
+### Requirement: Who sets the time limit
+
+The time limit that ends a run SHALL be a value of the proxy, or of the environment of the evals when they run. No request from a browser SHALL extend it. It is an initial value, reviewed with the latency of the development cases. It SHALL be fixed before the held-out cases are run, and SHALL NOT be adjusted in view of their results.
+
+#### Scenario: Request that names a limit
+
+- **WHEN** a request that starts a run or sends results includes a time limit, in its body, its query or a header
+- **THEN** the proxy does not use it: a body with that field is rejected without calling a model, and any other run still ends 30 seconds after it started
+
+### Requirement: Waiting for the live model
+
+While a live run has no outcome, the heading of the panel SHALL say that the model is planning. The panel SHALL show nothing of an earlier run: no verdict, plan, decision, result or approval control. If the current run has an inspection, the panel SHALL show it as in any other run. Every control that starts a run, the scenarios included, SHALL be disabled, SHALL look disabled, and a text next to the scenarios SHALL say why. They SHALL be enabled again when the run gets an outcome or fails.
+
+#### Scenario: Waiting after an earlier run
+
+- **WHEN** a plan was approved, rejected or still waits for a decision, and the visitor starts a live run
+- **THEN** until the run ends the heading says that the model is planning, and the panel shows no verdict, plan, decision, result or approval control
+
+#### Scenario: Waiting with an inspection
+
+- **WHEN** the visitor starts a live run of the request about product 108
+- **THEN** while the model plans, the panel shows the summary of the inspection of this run and its control, and no plan
+
+#### Scenario: Disabled scenarios
+
+- **WHEN** a live run waits, in the light or the dark scheme
+- **THEN** every scenario is disabled for a pointer, for the keyboard and for assistive technology, looks different from an enabled one by more than its colour, keeps a contrast of at least 4.5:1, and a text next to them says that they wait for the model
+
+#### Scenario: Focus
+
+- **WHEN** the visitor starts a live run with the keyboard, and then the run ends
+- **THEN** the focus is on the heading of the panel both times
+
+#### Scenario: End of the wait
+
+- **WHEN** a live run gets an outcome or fails, also for lack of time
+- **THEN** the scenarios are enabled again, and choosing one starts it from its own starting state
+
+### Requirement: One run at a time
+
+While a run of any planner has not ended, the page SHALL NOT start another one, whatever control the visitor uses.
+
+#### Scenario: Two activations in a row
+
+- **WHEN** the visitor activates twice in a row the control that sends the text, or activates a scenario while a live run waits
+- **THEN** there is one run, and the proxy receives one request to start a run
+
+### Requirement: Late answers change nothing
+
+Once a run has ended, no answer that arrives for it SHALL change the panel, the trace, the cost shown, the caches or a later run, and it SHALL NOT cause a tool call. In the proxy, the reservation of a call follows the daily cap also when its run has ended.
+
+#### Scenario: Late plan
+
+- **WHEN** a run has ended with "no answer in time" and then its answer arrives with a valid plan
+- **THEN** the panel still shows that reason and offers no approval, and the trace and the caches are the same as before the answer
+
+#### Scenario: Late answer during another run
+
+- **WHEN** a run has ended with "no answer in time", the visitor starts another scenario, and then the answer of the first run arrives
+- **THEN** the second run has the same trace, outcome and caches as without that answer
+
 ### Requirement: Daily cap
 
 Before each call, the proxy SHALL reserve its maximum cost against a cap of 0.50 US dollars per UTC day. If the reservation does not fit, the call SHALL NOT be sent. When the provider reports the real use, the reservation SHALL be replaced by its cost. When the real use is unknown, the whole reservation SHALL stay spent.
@@ -137,6 +217,11 @@ Every live run SHALL show and record in its trace the model, the number of calls
 - **WHEN** a live run ends, successfully or not, after at least one call
 - **THEN** the panel shows those five values, and marks as an upper limit any cost that is not known
 
+#### Scenario: Run that ended without waiting for a call
+
+- **WHEN** a live run ends with "no answer in time" while a call has no answer
+- **THEN** that call is counted, its cost is shown at the maximum of one call as an upper limit, and the panel says that its tokens are not known
+
 ### Requirement: Live evals
 
 A command that is not part of CI SHALL run the live planner over 24 fixed cases, 12 for
@@ -153,6 +238,11 @@ injected instructions, in the text and in the content of the shop.
 
 - **WHEN** a run fails because of the provider
 - **THEN** the report counts it as not correct and shows it apart from the wrong answers
+
+#### Scenario: Slow run
+
+- **WHEN** a run gets its outcome after the time limit of a live run
+- **THEN** the report counts it as not correct, shows it apart from the wrong answers, and gives the time that it really took
 
 #### Scenario: Held-out cases
 
@@ -180,8 +270,9 @@ fixed rules without a model.
 
 The report SHALL give the results per group and per case, for the model and for the baseline:
 correct runs with a 95% interval, unnecessary and missed objects, and policy rejections. For
-the model it SHALL add calls, tokens, cost, the median and 95th percentile of the time, and
-the versions of the model and of the instructions.
+the model it SHALL add calls, tokens, cost, the median, 95th percentile and maximum of the
+time, the time limit in force and the number of runs over it, and the versions of the model
+and of the instructions.
 
 #### Scenario: Complete report
 
