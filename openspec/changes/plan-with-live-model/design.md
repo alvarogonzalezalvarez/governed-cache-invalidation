@@ -77,6 +77,8 @@ The author reviewed the 24 references on 2026-12-30, and changes four held-out c
 
 The instructions are tuned only on the development cases, in a new session. The implementer wrote the first version of the held-out cases, so the session that tunes cannot be that one. The held-out cases are in `evals/held-out.ts` and their reports in `evals/reports/held-out/`, and neither the tests nor the documents tell what they hold.
 
+The first development report, `2026-12-30T145303.297Z`, ran with "medium" effort before the reports recorded it: the effort was added to it by hand afterwards (commit `bb10032`), without changing its results.
+
 **The instructions change one thing at a time.** In the two development reports of 2026-12-30, which use the same instructions, only `vat-change` fails. The first adjustment tells the planner what each kind of object shows, that a purge does not touch other objects with the same content, and to think of every kind of object that shows the change. Two more rules were written with it (commit `a0c3465`) and taken out before any report measured them:
 
 | Rule left out | Failure that it was for |

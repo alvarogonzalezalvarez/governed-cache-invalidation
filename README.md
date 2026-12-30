@@ -61,7 +61,7 @@ A baseline of fixed rules, without a model, gets 8 of the 12 cases right. The me
 - The author wrote 4 of the 12 cases. The other 8 were written by the coding agent that also wrote the first version of the instructions, so they may resemble what those instructions expect.
 - The shop is small and synthetic: 24 products, 55 objects and 33 tags. A real one would be harder.
 
-**What changed before that run.** The first development report, with 55 of 60, revealed an error in the shop: a VAT change left out the pages and listings that show the prices. That reference was corrected, and the next report, with the same instructions, was also 55 of 60. The instructions were then changed once, to say what each kind of object shows, and the two reports that followed were 60 of 60. A trial with low effort got 59 of 60 and was discarded. The held-out cases ran once, after all of this. Every report is in [`evals/reports/`](evals/reports/).
+**What changed before that run.** The first development report, with 55 of 60, revealed an error in the shop: a VAT change left out the pages and listings that show the prices. That reference was corrected, and the next report, with the same instructions, was also 55 of 60. The instructions were then changed once, to say what each kind of object shows, and the two reports that followed were 60 of 60. A trial with low effort got 59 of 60 and was discarded. The held-out cases ran once, after all of this. The effort was added to the first development report afterwards, because reports did not record it yet, without changing its results. Every report is in [`evals/reports/`](evals/reports/).
 
 ### Running them
 
