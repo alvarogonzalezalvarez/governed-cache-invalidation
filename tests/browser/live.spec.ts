@@ -93,6 +93,38 @@ for (const viewport of SIZES) {
       expect(sent).toEqual([]);
     });
 
+    test("an edited text is kept when the planner changes, until another scenario is chosen", async ({
+      page,
+    }) => {
+      const text = "Product 103 is called something else [text]";
+      await live(page).check();
+      await page.getByRole("button", { name: RENAME }).click();
+      await request(page).fill(text);
+      await fake(page).check();
+      await live(page).check();
+      await expect(request(page)).toHaveValue(text);
+
+      // The same scenario on the fake, chosen by hand or by the action of a failed run.
+      await fake(page).check();
+      await choose(page, RENAME);
+      await live(page).check();
+      await expect(request(page)).toHaveValue(text);
+      await send(page).click();
+      await useFake(page).click();
+      await expect(outcome(page)).toContainText("Accepted");
+      await live(page).check();
+      await expect(request(page)).toHaveValue(text);
+
+      // Another scenario replaces it, with either planner.
+      await fake(page).check();
+      await choose(page, PRICE);
+      await live(page).check();
+      await expect(request(page)).toHaveValue(PRICE);
+      await request(page).fill(text);
+      await page.getByRole("button", { name: RENAME }).click();
+      await expect(request(page)).toHaveValue(RENAME);
+    });
+
     test("a text out of range is not sent, and the page says why", async ({ page }) => {
       const sent = starts(page);
       await live(page).check();

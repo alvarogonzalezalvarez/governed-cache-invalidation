@@ -178,13 +178,17 @@ export function mount(root: Element): void {
     waiting.hidden = !waits;
   };
 
-  /** Marks the scenario, whose text the live model gets unless the visitor edits it. */
-  const choose = (request: DemoRequest): void => {
+  const mark = (request: DemoRequest): void => {
     chosen = request;
     for (const { element, request: other } of scenarios) {
       element.setAttribute("aria-pressed", String(other === request));
     }
-    planner.fill(request.text);
+  };
+  /** Marks the scenario, whose text the live model gets unless the visitor edits it. */
+  const choose = (request: DemoRequest): void => {
+    // The simulated model does not use the text, so running the same scenario on it keeps the edits.
+    if (request !== chosen || planner.isLive()) planner.fill(request.text);
+    mark(request);
   };
 
   /** With a text, the live model plans. */
@@ -212,11 +216,12 @@ export function mount(root: Element): void {
   const planner = plannerChoice(shopList(session.world.catalogue), {
     changed: () => {
       choosing.textContent = planner.isLive() ? TITLES.live : TITLES.fake;
-      if (planner.isLive()) choose(chosen);
+      if (planner.isLive()) mark(chosen);
       tellWhere();
     },
     send: (text) => start(chosen, text),
   });
+  planner.fill(first.text);
 
   const scenarios = REQUESTS.map((request) => {
     const element = button(request.text, () => {
