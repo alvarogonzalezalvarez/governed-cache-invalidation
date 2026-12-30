@@ -103,7 +103,7 @@ export const HELD_OUT: readonly EvalCase[] = [
       edit: { set: "name" },
     },
     reference: QUESTION,
-    why: "There are six bags, and no tool tells their colour.",
+    why: "There are six hats, and no tool tells their colour.",
   },
   {
     group: "missing information",
