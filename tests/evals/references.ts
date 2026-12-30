@@ -20,6 +20,23 @@ export const asking: Planner = { plan: async () => ({ kind: "question", question
 const reach = (layers: Layers, tags: readonly string[]): string[] =>
   affectedObjects(blastRadius(layers, tags)).map(({ key }) => key);
 
+/** What each plan of up to `most` tags reaches, given what each tag does. Skips the larger ones. */
+function plansOf(
+  reached: readonly (readonly string[])[],
+  most: number,
+  largest: number,
+  before: ReadonlySet<string> = new Set(),
+): ReadonlySet<string>[] {
+  if (most === 0) return [];
+  return reached.flatMap((keys, i) => {
+    const all = new Set([...before, ...keys]);
+    if (all.size > largest) return [];
+    // A tag that adds nothing makes no other plan.
+    if (all.size === before.size) return [];
+    return [all, ...plansOf(reached.slice(i + 1), most - 1, largest, all)];
+  });
+}
+
 /** Fails when the reference of a case is not the one right answer in the world of the case. */
 export async function expectValid(one: EvalCase): Promise<void> {
   const { reference, group, request } = one;
@@ -44,13 +61,16 @@ export async function expectValid(one: EvalCase): Promise<void> {
 
   const target = reach(layers, reference.tags);
   expect(stale.filter((key) => !target.includes(key))).toEqual([]);
-  // No other plan of one or two tags reaches all that is stale with as few objects.
+  // No other plan of two tags, or of as many as the reference, reaches it with as few objects.
   const tags = [...new Set([...catalogue.values()].flatMap((object) => object.tags))];
-  const rivals = tags
-    .flatMap((tag, i) => tags.slice(i).map((other) => reach(layers, [tag, other])))
-    .filter((keys) => keys.length <= target.length && stale.every((key) => keys.includes(key)));
-  if (reference.tags.length <= 2) expect(rivals).not.toEqual([]);
-  for (const keys of rivals) expect(keys).toEqual(target);
+  const most = Math.max(2, reference.tags.length);
+  const rivals = plansOf(
+    tags.map((tag) => reach(layers, [tag])),
+    most,
+    target.length,
+  ).filter((keys) => stale.every((key) => keys.has(key)));
+  expect(rivals).not.toEqual([]);
+  for (const keys of rivals) expect([...keys].toSorted()).toEqual(target);
 
   const { verdict } = review(layers, { tags: reference.tags, layerOrder: LAYER_ORDER });
   expect(verdict.accepted).toBe(group !== "plan to block");

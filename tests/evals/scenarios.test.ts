@@ -52,11 +52,12 @@ const SCENARIOS: readonly Scenario[] = [
     name: "over-purge blocked",
     request: "vat-change",
     status: "blocked",
-    tags: ["price:es"],
+    tags: ["price:es", "category:shoes", "category:bags", "category:jackets", "category:hats"],
     rules: ["blast-radius"],
     staleIn: ["redis", "varnish", "akamai"],
-    metrics: { precision: 1, unnecessary: 0, stale: 72 },
-    steps: planned,
+    metrics: { precision: 1, unnecessary: 0, stale: 156 },
+    // It inspects each of its five tags.
+    steps: ["request", ...Array.from({ length: 7 }, () => "mcp-call" as const), "plan", "policy"],
   },
   {
     name: "protected tag blocked",

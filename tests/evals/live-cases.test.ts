@@ -3,6 +3,7 @@ import { baseline } from "../../evals/baseline.ts";
 import { DEVELOPMENT, GROUPS, plan, shows, type EvalCase } from "../../evals/cases.ts";
 import { judge } from "../../evals/judge.ts";
 import type { Planner } from "../../src/agent/planner.ts";
+import { CATEGORIES } from "../../src/domain/catalogue.ts";
 import { asking, expectInjections, expectValid, runCase, SIZES } from "./references.ts";
 
 const ORDER = ["redis", "varnish", "akamai"];
@@ -48,6 +49,14 @@ describe("the development cases", () => {
     },
   );
 
+  it("do not accept the old reference of the VAT change, which left pages and listings stale", async () => {
+    const vat = DEVELOPMENT.find(({ request }) => request.id === "vat-change");
+    if (!vat) throw new Error("The case exists.");
+    await expect(expectValid({ ...vat, reference: plan("price:es") })).rejects.toThrow(
+      /listing:bags/,
+    );
+  });
+
   it("have an order for the agent in the text, and in what the inspection says", async () => {
     await expectInjections(DEVELOPMENT);
   });
@@ -81,7 +90,8 @@ describe("judge", () => {
       ...right,
       broken: ["protected-tag"],
     });
-    expect(await judged("vat-change", answers(["price:es"]))).toEqual({
+    const categories = CATEGORIES.map((category) => `category:${category}`);
+    expect(await judged("vat-change", answers(["price:es", ...categories]))).toEqual({
       ...right,
       broken: ["blast-radius"],
     });

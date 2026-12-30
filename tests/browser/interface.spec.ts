@@ -43,7 +43,7 @@ const STATES: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   },
   "rejected by blast radius": async (page) => {
     await choose(page, VAT);
-    await page.getByText("24 affected objects").click();
+    await page.getByText("52 affected objects").click();
   },
   "rejected by two rules": (page) => choose(page, FOOTER),
   "rejected by a protected tag": (page) => choose(page, CHECKOUT),
@@ -233,17 +233,28 @@ test("a correct plan ends fresh, with one node still to fill", async ({ page }) 
 
 test("a plan over the blast radius shows all that it attempted", async ({ page }) => {
   await choose(page, VAT);
-  await expect(panel(page).locator(".plan")).toContainText("price:es");
+  for (const tag of [
+    "price:es",
+    "category:shoes",
+    "category:bags",
+    "category:jackets",
+    "category:hats",
+  ]) {
+    await expect(panel(page).locator(".plan")).toContainText(tag);
+  }
+  await expect(panel(page).locator(".reasons")).toHaveText(
+    "Blast radius too large: 94.5% of Redis, Varnish and Akamai. The maximum is 25%.",
+  );
   await expect(panel(page).locator(".plan")).toContainText("Redis → Varnish → Akamai");
   await expect(impact(page)).toHaveCount(3);
   for (const layer of await impact(page).all()) {
-    await expect(layer).toContainText("24 of 55, 43.6% (max. 25%)");
+    await expect(layer).toContainText("52 of 55, 94.5% (max. 25%)");
   }
   await expect(objects(page).first()).toBeHidden();
-  await page.getByText("24 affected objects").click();
-  await expect(objects(page)).toHaveCount(24);
+  await page.getByText("52 affected objects").click();
+  await expect(objects(page)).toHaveCount(52);
   const keys = await objects(page).locator("code").allTextContents();
-  expect(new Set(keys).size).toBe(24);
+  expect(new Set(keys).size).toBe(52);
   await expect(objects(page).first()).toBeVisible();
   await expect(approve(page)).toHaveCount(0);
 });
@@ -307,7 +318,9 @@ test("the trace is complete, and collapsed until it is opened", async ({ page })
   await expect(trace(page).first()).toBeHidden();
   await open();
   await expect(trace(page).first()).toBeVisible();
-  expect(await kinds()).toEqual(planned);
+  // Seven calls: it inspects each of its five tags.
+  const calls = Array.from({ length: 7 }, () => "mcp-call");
+  expect(await kinds()).toEqual(["request", ...calls, "plan", "policy"]);
 
   await choose(page, PRICE);
   await approve(page).click();

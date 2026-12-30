@@ -9,7 +9,13 @@ type Script = readonly string[] | NoPlan;
 const SCRIPTS: Readonly<Record<string, Script>> = {
   "price-101": ["product:101"],
   "rename-103": ["product:103"],
-  "vat-change": ["price:es"],
+  "vat-change": [
+    "price:es",
+    "category:shoes",
+    "category:bags",
+    "category:jackets",
+    "category:hats",
+  ],
   "legal-footer": ["layout:global"],
   "checkout-copy": ["page:checkout"],
   "some-price": {
