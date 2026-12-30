@@ -114,6 +114,10 @@ The run that failed is repetition 5 of `old-name-108`: it planned `product:108` 
 
 `evals/ready.json` names the passing report and the hash of the model id, effort, instructions, tool definitions and time limit. A test recomputes the hash and the thresholds from that report. The file does not turn anything on: the author does that with the kill switch.
 
+It also has the other limits that can change an answer: 4 model calls per run and, per call, 8,000 input tokens, of which the proxy accepts a count of up to 7,800 (D3), and 2,000 output tokens. The test fails when any of them differs from the code.
+
+**These limits were added after the held-out report** `2026-12-30T164158.873Z`, on 2026-12-30. The report does not have them and was not edited, so `evals/ready.json` holds their values and not a hash that the report could confirm. The git history shows that they are the ones of that run: `src/` is identical in the commit before the report (`217fdad`), in the commit of the report (`47f543a`) and in the last one before they were added (`a8df7b1`). After a new report, whoever updates the file has to check them in the same way.
+
 ### D9. Verifying "no purge needed"
 
 The inspection can only contradict an answer about the URL that it inspected. A request such as "The Spanish price of product 101 has changed" names none, so today a wrong "no purge needed" would be shown as a success. The fake never gives that answer; a real model can.
