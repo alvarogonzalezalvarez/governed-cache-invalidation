@@ -17,7 +17,7 @@ Each task names the check that proves it is done. The proposal is approved (G1, 
 ## 3. Close
 
 - [x] 3.1 Read the README and `AGENTS.md` for sentences about what the panel shows. Check: none contradicts this change.
-- [ ] 3.2 Run `pnpm verify`. Check: it passes.
+- [x] 3.2 Run `pnpm verify`. Check: it passes.
 
 ## Workflow follow-up
 
