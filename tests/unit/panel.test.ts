@@ -237,6 +237,14 @@ const approve: Decision = (session) => session.approve();
 const REFILL =
   "The visits after a purge that make the caches store copies again, including an old one if a cache nearer the shop still holds it.";
 
+const DEFINITIONS: Readonly<Record<string, string>> = {
+  "Blast radius": "The share of a cache that a plan would purge: the policy allows up to 25%.",
+  Protected: "A tag that no plan may purge, because a mistake there would cost too much.",
+  Node: "One of the two Varnish servers behind a load balancer, each with its own copies.",
+  "Fresh answer": "What the shop itself answers now, without any cache in between.",
+  Refill: REFILL,
+};
+
 /** The panel of a run that ends in the question, after a query about the tag if there is one. */
 async function asked(question: string, tag?: string) {
   const session = new Session({
@@ -316,9 +324,23 @@ describe("the definitions", () => {
     for (const used of [written, written.toUpperCase()]) {
       const { ofTag } = await asked(`Which <dd>${used}</dd>?`);
       expect(ofTag("dt")).toEqual([term]);
-      expect(ofTag("dd")).toHaveLength(1);
-      expect(ofTag("dd")[0]).not.toContain("Which");
+      expect(ofTag("dd")).toEqual([DEFINITIONS[term]]);
     }
+  });
+
+  it("are those of the first inspection when the plan is outdated", async () => {
+    const session = new Session();
+    const run = await session.start("old-name-108");
+    session.world.layers.redis.purge("category:hats");
+    session.approve();
+    expect(run.status).toBe("outdated");
+    const { ofTag, find, text } = draw(session, run);
+    expect(ofTag("dt")).toEqual(["Blast radius", ...INSPECTED]);
+    expect(find("inspection")[0]?.children[0]).toHaveProperty(
+      "text",
+      expect.stringMatching(/^Before this run: /),
+    );
+    expect(text.match(/Before this run/g)).toHaveLength(1);
   });
 
   it("do not follow part of a word", async () => {
