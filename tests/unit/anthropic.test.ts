@@ -126,13 +126,13 @@ describe("requests to the provider", () => {
     expect(called?.headers.get("anthropic-version")).toBe("2026-10-21");
   });
 
-  it("asks with adaptive thinking at medium effort, and without a cache", async () => {
+  it("asks with adaptive thinking at low effort, and without a cache", async () => {
     const { adapter, sent } = setup(message("end_turn", []));
     await adapter.call(TURNS, signal);
     expect(sent[0]?.body).toMatchObject({
       model: MODEL,
       thinking: { type: "adaptive" },
-      output_config: { effort: "medium" },
+      output_config: { effort: "low" },
       tool_choice: { type: "auto" },
     });
     expect(JSON.stringify(sent[0]?.body)).not.toContain("cache_control");

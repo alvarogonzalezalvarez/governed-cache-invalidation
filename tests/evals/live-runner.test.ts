@@ -92,7 +92,7 @@ describe("a set of cases", () => {
       "| Output tokens | 4000 |",
       "| Cost | $0.0080 |",
       `| Model | ${VERSIONS.model} |`,
-      "| Effort | medium |",
+      "| Effort | low |",
       `| Instructions | ${VERSIONS.instructions} |`,
       `| Tool definitions | ${VERSIONS.tools} |`,
       `| Case product-101 | ${data.cases["product-101"]} |`,
