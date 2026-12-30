@@ -120,6 +120,8 @@ It also has the other limits that can change an answer: 4 model calls per run an
 
 **These limits were added after the held-out report** `2026-12-30T164158.873Z`, on 2026-12-30. The report does not have them and was not edited, so `evals/ready.json` holds their values and not a hash that the report could confirm. The git history shows that they are the ones of that run: `src/` is identical in the commit before the report (`217fdad`), in the commit of the report (`47f543a`) and in the last one before they were added (`a8df7b1`). After a new report, whoever updates the file has to check them in the same way.
 
+**The file also has three settings of the request to the provider**: adaptive thinking, a tool choice that is not forced, and strict tools. Each of them can change an answer, and neither the reports nor the hash have them. They were added on 2026-12-30, after the review of the branch, in the same way as the limits: `src/worker/providers/anthropic.ts` is identical in the commit before the report (`217fdad`), in the commit of the report (`47f543a`) and in the last one before they were added (`77180a3`). The test fails when any of them differs from the code.
+
 ### D9. Verifying "no purge needed"
 
 The inspection can only contradict an answer about the URL that it inspected. A request such as "The Spanish price of product 101 has changed" names none, so today a wrong "no purge needed" would be shown as a success. The fake never gives that answer; a real model can.
@@ -228,7 +230,7 @@ The command checks what code can know: what changed, whether the last report rea
 
 New held-out cases follow the same table of groups as the first ones, and the author reviews their references before they are run.
 
-The held-out command does not know the limits of calls and tokens that D8 adds to `evals/ready.json`, so changing one of them needs a change of the spec and of the command first.
+The held-out command does not know the limits of calls and tokens, or the settings of the request, that D8 adds to `evals/ready.json`, so changing one of them needs a change of the spec and of the command first.
 
 ### D17. A VAT change reaches all that shows a price
 
