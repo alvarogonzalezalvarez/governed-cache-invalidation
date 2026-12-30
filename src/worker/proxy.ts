@@ -5,7 +5,7 @@ import {
   type Reply,
   type ToolResult,
 } from "../protocol/live.ts";
-import { MAX_BODY_LENGTH } from "./limits.ts";
+import { MAX_BODY_BYTES } from "./limits.ts";
 import type { Progress } from "./live-run.ts";
 import { logFailure } from "./provider-failure.ts";
 
@@ -35,13 +35,32 @@ const answer = (status: number, body: Reply | { readonly error: string }): Respo
 
 const INVALID = "invalid-request";
 
+/** The body as text, or nothing as soon as it passes the limit: the rest is not read. */
+async function readUpTo(limit: number, { body }: Request): Promise<string | undefined> {
+  if (!body) return "";
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return undefined;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 /** The body as JSON, or a refusal. The type of the content keeps the forms of other sites out. */
 async function read(request: Request): Promise<{ body: unknown } | Response> {
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     return answer(400, { error: INVALID });
   }
-  const text = await request.text();
-  if (text.length > MAX_BODY_LENGTH) return answer(413, { error: "too-large" });
+  const text = await readUpTo(MAX_BODY_BYTES, request);
+  if (text === undefined) return answer(413, { error: "too-large" });
   try {
     const body: unknown = JSON.parse(text);
     return { body };

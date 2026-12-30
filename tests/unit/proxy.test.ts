@@ -5,6 +5,7 @@ import {
   MAX_RESULT_LENGTH,
   RUN_LIMIT_MS,
 } from "../../src/protocol/live.ts";
+import { MAX_BODY_BYTES } from "../../src/worker/limits.ts";
 import { createAnthropic } from "../../src/worker/providers/anthropic.ts";
 import { handle } from "../../src/worker/proxy.ts";
 import { INSPECTED, inspectCall, post, provider, proxyOf, resultOf } from "./proxy-doubles.ts";
@@ -18,6 +19,17 @@ const setup = (setting?: string | null | Error, cap?: number) => {
   const proxy = proxyOf(model.double, setting, cap);
   return { ...model, ...proxy, send: (request: Request) => handle(request, proxy.options) };
 };
+
+/** A request to start a run whose body arrives in pieces. */
+function streamed(body: ReadableStream<Uint8Array>): Request {
+  const init: RequestInit & { duplex: "half" } = {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+    duplex: "half",
+  };
+  return new Request(`https://demo.example${RUNS}`, init);
+}
 
 describe("closed proxy", () => {
   it("starts a run with a text, and takes the results of its tools", async () => {
@@ -89,6 +101,42 @@ describe("closed proxy", () => {
     expect((await send(post("/api/other", {}))).status).toBe(404);
     expect((await send(post(RUNS, { text: "a".repeat(100_001) }))).status).toBe(413);
     expect(calls).toHaveLength(0);
+  });
+
+  it("stops reading a body as soon as it passes the limit", async () => {
+    const { send, calls } = setup();
+    const chunk = new Uint8Array(MAX_BODY_BYTES / 4).fill(97);
+    let read = 0;
+    const cancel = vi.fn<() => void>();
+    const endless = new ReadableStream<Uint8Array>(
+      {
+        pull: (controller) => {
+          read += 1;
+          controller.enqueue(chunk);
+        },
+        cancel,
+      },
+      { highWaterMark: 0 },
+    );
+    expect((await send(streamed(endless))).status).toBe(413);
+    expect(read).toBe(5);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("reads a body whose characters are split between two pieces", async () => {
+    const { send, calls } = setup();
+    const bytes = new TextEncoder().encode(JSON.stringify({ text: "Precio en €" }));
+    const cut = bytes.indexOf(0xe2) + 1;
+    const pieces = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        controller.enqueue(bytes.slice(0, cut));
+        controller.enqueue(bytes.slice(cut));
+        controller.close();
+      },
+    });
+    expect((await send(streamed(pieces))).status).toBe(200);
+    expect(calls[0]?.turns).toEqual([{ kind: "request", text: "Precio en €" }]);
   });
 
   it("rejects the results of a run that it does not know", async () => {

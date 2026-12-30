@@ -14,8 +14,8 @@ export const DAILY_CAP = 500_000;
 /** How long the proxy keeps a run, whatever happens to it. */
 export const RETENTION_MS = 10 * 60_000;
 
-/** The largest body of a request. A run cannot use more: its input has a limit in tokens. */
-export const MAX_BODY_LENGTH = 100_000;
+/** The largest body of a request, in bytes. A run cannot use more: its input has a limit in tokens. */
+export const MAX_BODY_BYTES = 100_000;
 
 /** The most characters of a final question or reason. The longest of the reports has 366. */
 export const MAX_ENDING_LENGTH = 600;
