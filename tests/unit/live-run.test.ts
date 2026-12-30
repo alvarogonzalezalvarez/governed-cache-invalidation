@@ -1,0 +1,225 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MAX_CALL_COST } from "../../src/protocol/live.ts";
+import { MAX_COUNTED_TOKENS, RUN_LIMIT_MS } from "../../src/worker/limits.ts";
+import { LiveRun, type State } from "../../src/worker/live-run.ts";
+import type { Answer } from "../../src/worker/provider.ts";
+import { budgetOf, inspectCall, memory, provider, resultOf, TOKENS } from "./proxy-doubles.ts";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function setup(...answers: Parameters<typeof provider>) {
+  const model = provider(...answers);
+  const { ledger, budget } = budgetOf();
+  const slot = memory<State>();
+  const run = new LiveRun({ slot, provider: model.double, budget });
+  return { ...model, ledger, slot, run };
+}
+
+/** An answer that takes this long, whatever happens to its request. */
+const slow = (answer: Answer, ms: number) => (): Promise<Answer> =>
+  new Promise((resolve) => {
+    setTimeout(() => resolve(answer), ms);
+  });
+
+const finish = (kind: string, text: string): Answer => ({
+  kind: "tools",
+  tokens: TOKENS,
+  calls: [{ id: "end", name: "finish_without_plan", arguments: { kind, text } }],
+  raw: [],
+});
+
+const failed = (reason: string) => ({ step: { kind: "failed", reason } });
+
+describe("limits per run", () => {
+  it("ends without a fifth call when the model still asks for tools", async () => {
+    const { run, calls, slot } = setup(...["1", "2", "3", "4", "5"].map(inspectCall));
+    let progress = await run.start("text");
+    for (const id of ["1", "2", "3"]) {
+      expect(progress.step).toMatchObject({ kind: "tools", calls: [{ id }] });
+      progress = (await run.results(resultOf(id))) ?? progress;
+    }
+    // The fourth answer is still useful: a plan in it needs no other call.
+    expect(progress).toMatchObject({ step: { kind: "tools" }, usage: { calls: 4 } });
+    expect(await run.results(resultOf("4"))).toMatchObject({
+      ...failed("too-many-steps"),
+      usage: { calls: 4, input: 12_000, output: 800, cost: 1600, unknown: 0 },
+    });
+    expect(calls).toHaveLength(4);
+    expect(slot.get()).toBeUndefined();
+  });
+
+  it("does not send an input that the provider counts over the limit", async () => {
+    const { run, double, calls, ledger } = setup(inspectCall("1"));
+    double.count = () => Promise.resolve(MAX_COUNTED_TOKENS + 1);
+    expect(await run.start("text")).toMatchObject({
+      ...failed("input-too-large"),
+      usage: { calls: 0, cost: 0 },
+    });
+    expect(calls).toHaveLength(0);
+    expect(ledger.spent).toBe(0);
+  });
+
+  it("makes one call when the same results arrive twice, at once or later", async () => {
+    const { run, calls } = setup(inspectCall("1"), inspectCall("2"), inspectCall("3"));
+    await run.start("text");
+    const both = await Promise.all([run.results(resultOf("1")), run.results(resultOf("1"))]);
+    expect(both.filter((progress) => progress !== undefined)).toHaveLength(1);
+    expect(await run.results(resultOf("1"))).toBeUndefined();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("accepts only the results of all the calls that it last sent", async () => {
+    const two: Answer = {
+      kind: "tools",
+      calls: ["a", "b"].map((id) => ({ id, name: "read_inspection", arguments: {} })),
+      raw: [],
+    };
+    const { run, calls } = setup(two, inspectCall("c"));
+    await run.start("text");
+    const wrong = [
+      resultOf("a"),
+      resultOf("x"),
+      [...resultOf("a"), ...resultOf("a")],
+      [...resultOf("a"), ...resultOf("b"), ...resultOf("c")],
+    ];
+    for (const results of wrong) expect(await run.results(results)).toBeUndefined();
+    expect(calls).toHaveLength(1);
+    expect(await run.results([...resultOf("b"), ...resultOf("a")])).toBeDefined();
+  });
+
+  it("gives the answers of the model back unchanged", async () => {
+    const { run, calls } = setup(inspectCall("1"), inspectCall("2"));
+    await run.start("text");
+    await run.results(resultOf("1"));
+    expect(calls[1]?.turns).toEqual([
+      { kind: "request", text: "text" },
+      { kind: "answer", raw: [{ type: "thinking", signature: "1" }] },
+      { kind: "results", results: resultOf("1") },
+    ]);
+  });
+});
+
+describe("time limit", () => {
+  it("rejects results that arrive after it, and calls no model", async () => {
+    const { run, calls } = setup(inspectCall("1"), inspectCall("2"));
+    await run.start("text");
+    vi.advanceTimersByTime(RUN_LIMIT_MS + 1);
+    expect(await run.results(resultOf("1"))).toMatchObject(failed("no-answer-in-time"));
+    expect(await run.results(resultOf("1"))).toBeUndefined();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("gives each call only the time left, and does not wait longer for it", async () => {
+    const { run, calls, ledger } = setup(
+      slow(inspectCall("1"), 20_000),
+      slow(inspectCall("2"), 20_000),
+    );
+    const first = run.start("text");
+    await vi.advanceTimersByTimeAsync(20_000);
+    await first;
+    let ended = false;
+    const second = run.results(resultOf("1")).finally(() => {
+      ended = true;
+    });
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(ended).toBe(false);
+    expect(calls[1]?.signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ended).toBe(true);
+    expect(calls[1]?.signal.aborted).toBe(true);
+    // The cost of the call that did not answer is not known, so all of it counts.
+    expect(await second).toEqual({
+      ...failed("no-answer-in-time"),
+      usage: { calls: 2, input: 3000, output: 200, cost: 400 + MAX_CALL_COST, unknown: 1 },
+    });
+    expect(ledger.spent).toBe(400 + MAX_CALL_COST);
+    // Its late answer changes nothing.
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(ledger.spent).toBe(400 + MAX_CALL_COST);
+    expect(await run.results(resultOf("2"))).toBeUndefined();
+  });
+
+  it("covers the count of the tokens too, and then spends nothing", async () => {
+    const { run, double, calls, ledger } = setup(inspectCall("1"));
+    double.count = () => new Promise(() => {});
+    const progress = run.start("text");
+    await vi.advanceTimersByTimeAsync(RUN_LIMIT_MS);
+    expect(await progress).toMatchObject({ ...failed("no-answer-in-time"), usage: { calls: 0 } });
+    expect(calls).toHaveLength(0);
+    expect(ledger.spent).toBe(0);
+  });
+});
+
+describe("budget of a run", () => {
+  it("does not call the model when the reservation does not fit", async () => {
+    const { double, calls } = provider(inspectCall("1"));
+    const { budget } = budgetOf(MAX_CALL_COST - 1);
+    const run = new LiveRun({ slot: memory<State>(), provider: double, budget });
+    expect(await run.start("text")).toMatchObject(failed("daily-cap"));
+    expect(calls).toHaveLength(0);
+  });
+
+  it("sends one of 20 calls that arrive at once when only one fits", async () => {
+    const { double, calls } = provider(...Array.from({ length: 20 }, () => inspectCall("1")));
+    const { budget } = budgetOf(MAX_CALL_COST);
+    const all = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        new LiveRun({ slot: memory<State>(), provider: double, budget }).start("text"),
+      ),
+    );
+    expect(calls).toHaveLength(1);
+    expect(all.filter(({ step }) => step.kind === "failed")).toHaveLength(19);
+  });
+
+  it("keeps the reservation when the provider fails, because the cost is unknown", async () => {
+    const { run, ledger } = setup(() => Promise.reject(new Error("529")));
+    expect(await run.start("text")).toMatchObject({
+      ...failed("unusable-answer"),
+      usage: { calls: 1, cost: MAX_CALL_COST, unknown: 1 },
+    });
+    expect(ledger.spent).toBe(MAX_CALL_COST);
+  });
+});
+
+describe("end of a run", () => {
+  it.each([
+    ["no-purge", { kind: "no-purge", reason: "All fresh." }],
+    ["question", { kind: "question", question: "All fresh." }],
+  ])("passes on the ending without a plan, and forgets the run: %s", async (kind, step) => {
+    const { run, slot } = setup(finish(kind, " All fresh. "));
+    expect(await run.start("text")).toMatchObject({ step });
+    expect(slot.get()).toBeUndefined();
+  });
+
+  it.each([
+    ["declined", { kind: "declined", tokens: TOKENS } as const],
+    ["unusable-answer", { kind: "unusable", tokens: TOKENS } as const],
+    ["unusable-answer", { kind: "tools", tokens: TOKENS, calls: [], raw: [] } as const],
+    ["unusable-answer", finish("no-purge", " ")],
+    ["unusable-answer", finish("plan", "Purge it.")],
+    [
+      "unusable-answer",
+      {
+        kind: "tools",
+        tokens: TOKENS,
+        raw: [],
+        calls: [
+          { id: "1", name: "finish_without_plan", arguments: { kind: "question", text: "?" } },
+          { id: "2", name: "plan_invalidation", arguments: {} },
+        ],
+      } as const,
+    ],
+  ])("fails as %s, with the cost that is known", async (reason, answer) => {
+    const { run, slot } = setup(answer);
+    expect(await run.start("text")).toEqual({
+      ...failed(reason),
+      usage: { calls: 1, ...TOKENS, cost: 400, unknown: 0 },
+    });
+    expect(slot.get()).toBeUndefined();
+  });
+});

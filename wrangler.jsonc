@@ -1,13 +1,26 @@
-// Static files only, on Cloudflare Workers (ADR 0001). No route or custom domain is declared here:
-// attaching one creates DNS records, which only the author does, by hand (gate G4).
+// The static page and the proxy of the live model, on Cloudflare Workers (ADR 0001 and 0002). No
+// route or custom domain is declared here: attaching one creates DNS records, which only the author
+// does, by hand (gate G4).
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "governed-cache-invalidation",
+  "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
   "assets": {
     "directory": "./dist",
     "not_found_handling": "404-page",
+    // Everything else is served as a static file, without running the Worker.
+    "run_worker_first": ["/api/*"],
   },
+  "durable_objects": {
+    "bindings": [
+      { "name": "BUDGET", "class_name": "Budget" },
+      { "name": "RUNS", "class_name": "Run" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget", "Run"] }],
+  // The kill switch. The author creates the namespace and adds its `id` here before deploying.
+  "kv_namespaces": [{ "binding": "LIVE_SETTINGS" }],
 }
