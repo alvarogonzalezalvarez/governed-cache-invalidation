@@ -52,10 +52,22 @@ While the live model is chosen, the page SHALL keep every scenario, titled "1. C
 
 With the live model, choosing a scenario SHALL set the content change and the starting state of the next run and SHALL put its text in the editor. It SHALL NOT start a run, and SHALL leave the run in the panel as it is. Only the control that sends the text SHALL start a live run.
 
+Changing the planner SHALL keep the text of the editor. With the fake, only choosing another scenario SHALL replace it.
+
 #### Scenario: Another scenario
 
 - **WHEN** the live model is chosen, a run is in the panel, and the visitor chooses another scenario
 - **THEN** the scenario is marked and its text is in the editor, no request is sent, and the panel does not change until the visitor sends the text
+
+#### Scenario: Back to the live model
+
+- **WHEN** the visitor edits the text, chooses the fake, runs the same scenario or none, and chooses the live model again
+- **THEN** the editor has the text as the visitor left it
+
+#### Scenario: Another scenario with the fake
+
+- **WHEN** the visitor edits the text, chooses the fake, chooses another scenario, and chooses the live model again
+- **THEN** the editor has the text of that scenario
 
 ### Requirement: What is in the shop
 
