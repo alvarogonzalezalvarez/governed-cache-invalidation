@@ -226,6 +226,8 @@ The command checks what code can know: what changed, whether the last report rea
 
 New held-out cases follow the same table of groups as the first ones, and the author reviews their references before they are run.
 
+The held-out command does not know the limits of calls and tokens that D8 adds to `evals/ready.json`, so changing one of them needs a change of the spec and of the command first.
+
 ### D17. A VAT change reaches all that shows a price
 
 The first development report (`evals/reports/development/2026-12-30T145303.297Z.md`) revealed an error in the shop, and not only in the model. All 5 runs of `vat-change` count as not correct. The two that ended in a plan reached the 24 prices, and also the 24 product pages and the 4 listings, which the report counts as unnecessary. They were not.
