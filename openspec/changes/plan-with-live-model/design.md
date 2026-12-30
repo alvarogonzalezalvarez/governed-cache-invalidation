@@ -288,11 +288,12 @@ Until now only the body of a request (100,000 characters) and the count of token
 | Result of a tool | 2,535 characters: the blast radius of all the tags of the shop | 4,000 |
 | Error of a tool | 341 characters: a plan with four arguments that are not valid | 1,000 |
 | Final question or reason | 366 characters, in the 120 of the published reports | 600 |
+| Arguments of a tool call, as JSON | 399 characters: a plan of 25 tags in the first development report | 800 |
 
 - **A result** over its limit, or without the shape that its tool returns, is rejected like any other request out of the protocol. The browser of the demo never sends one. `plan_invalidation` has no valid result, only errors, because a plan ends the run in the browser.
 - **A final text** over its limit ends the run as "unusable answer". The definition of the tool does not tell the limit to the model, because changing it would need a new held-out report (D16).
-- **The arguments of a tool call have no limit of their own**, only the 2,000 output tokens of the call. A model that is asked to could write a longer text there, and whoever talks to the proxy directly could read it.
-- **Nothing is cut.** What fits reaches the model as before, so the held-out report still holds. A test checks that every real result and every published answer fits.
+- **Arguments** over their limit end the run as "unusable answer" too, and none of the calls of that answer reaches the browser. The reports keep the arguments of the plans only, not those of the other tools. Those take one tag or a list of tags, and a plan with the 33 tags of the shop has 527 characters, so all of them fit. The author approved this limit on 2026-12-30, after the second review. As with the final text, no definition or instruction tells it to the model. It is a limit for each call and not for all those of an answer, which only the 2,000 output tokens bound.
+- **Nothing is cut.** What fits reaches the model as before, so the held-out report still holds. Tests check that every real result and every published answer fits, and that the plan of 25 tags still reaches the policy.
 
 **The risk that remains: results come from the browser and can be forged.** A visitor can still write their own text inside the fields of a valid result, or in an error. The proxy cannot tell, because the caches are in the browser (D1). The model can then be deceived, or used for something else in small pieces. What bounds it is the rest: the instructions and the tools are fixed, an answer is a tool call or a short text, a run has 4 calls and 30 seconds, and the day has its cap. A forged result cannot reach the caches of anybody else, or skip the policy or the approval.
 

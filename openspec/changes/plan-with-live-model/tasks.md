@@ -56,6 +56,7 @@ The review of the branch found these eight points, none blocking. None of them c
 - [x] 6.6 Say "at most" for a call that may not exist, because the proxy could not be reached (D15). Check: tests of the first call and of a later one, and a browser test of the text.
 - [x] 6.7 Pin thinking, tool choice and strict tools in `evals/ready.json` (D8). Check: a test per value that fails when it changes, and the request to the provider is the same byte by byte.
 - [x] 6.8 Say in the README and in D7 that the effort was added to the first development report afterwards. Check: the difference of that commit has nothing else in the report.
+- [ ] 6.9 Limit the arguments of each tool call (D18), after the second review. Check: tests at the limit and over it, a test that every plan of the reports fits, and a test that the plan of 25 tags of the first development report reaches the policy. The request to the provider is the same byte by byte.
 
 ## Workflow follow-up
 

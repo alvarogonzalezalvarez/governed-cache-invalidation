@@ -246,7 +246,7 @@ The proxy SHALL accept only the requests that the demo needs: starting a run wit
 
 ### Requirement: Limited texts
 
-The proxy SHALL limit the size of each tool result, and SHALL accept a result only with the shape that its tool returns, or as an error with a smaller limit. It SHALL limit the size of the final question or reason of the model. Every real result, question and reason SHALL fit in those limits.
+The proxy SHALL limit the size of each tool result, and SHALL accept a result only with the shape that its tool returns, or as an error with a smaller limit. It SHALL limit the size of the arguments of each tool call of the model, and of its final question or reason. Every real text of these kinds SHALL fit in its limit.
 
 #### Scenario: Tool result out of its limits
 
@@ -257,6 +257,16 @@ The proxy SHALL limit the size of each tool result, and SHALL accept a result on
 
 - **WHEN** the model ends with a question or a reason longer than the limit
 - **THEN** the run ends as failed with the reason "unusable answer", and the browser does not receive that text
+
+#### Scenario: Arguments over the limit
+
+- **WHEN** the model calls a tool with arguments longer than the limit
+- **THEN** the run ends as failed with the reason "unusable answer", and the browser receives none of the calls of that answer
+
+#### Scenario: Longest plan of the reports
+
+- **WHEN** the model proposes the plan of 25 tags of the first development report
+- **THEN** the plan reaches the policy, which decides about it
 
 ### Requirement: Kill switch
 
