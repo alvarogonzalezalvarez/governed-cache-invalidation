@@ -1,5 +1,28 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: What runs in the browser
+
+The page SHALL say that everything runs in the browser only while the fake is chosen and
+the panel does not show a live run. While the live model is chosen, or the panel shows a
+live run, it SHALL say instead that the shop, the caches, the tools, the policy, the
+approval, the purge and the verification run in the browser, and that the text of the
+request and the results of the tools that the agent calls are sent to Anthropic, where the
+model runs.
+
+#### Scenario: Live model chosen
+
+- **WHEN** the visitor chooses the live model
+- **THEN** before any text is sent, the page says what runs in the browser and what is sent
+  to Anthropic, and no text says that everything runs in the browser
+
+#### Scenario: Back to the fake with a live run in the panel
+
+- **WHEN** a live run has ended and the visitor chooses the fake without starting a run
+- **THEN** the page still says what was sent to Anthropic, and says that everything runs in
+  the browser only when a run of the fake takes the place of the live one
+
 ## MODIFIED Requirements
 
 ### Requirement: The page explains itself

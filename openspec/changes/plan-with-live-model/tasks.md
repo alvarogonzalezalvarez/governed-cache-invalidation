@@ -6,7 +6,7 @@ Each task names the check that proves it is done. Tasks marked **Author** need t
 
 - [ ] 1.1 Add the Worker, its two Durable Objects, the KV binding and the test configuration (D1, D5, D6). Check: `pnpm test:browser` passes with the page unchanged, `/api/*` answers with the headers of D6, and the production configuration has no scripted adapter.
 - [ ] 1.2 Budget (D3). Check: tests for 20 concurrent reservations with room for one, an unknown cost, a replaced reservation and a change of UTC day.
-- [ ] 1.3 Runs: 4 calls, results accepted once, deletion after 10 minutes. Check: a test per scenario of "Limits per run" and "Forgotten run".
+- [ ] 1.3 Runs: 4 calls, results accepted once, deletion after 10 minutes. Check: a test per scenario of "Limits per run" and "Forgotten run", and for "Results after the limit" and a call that is given only the time left (D12), with a simulated clock.
 - [ ] 1.4 Closed requests, fixed list of reasons and kill switch (D4). Check: a test per scenario of "Closed proxy" and "Kill switch", and a test that finds no request text in the logs.
 
 ## 2. Live planner
@@ -16,24 +16,28 @@ Each task names the check that proves it is done. Tasks marked **Author** need t
 - [ ] 2.3 Import rules: `src/agent/` cannot import `src/worker/`, and nothing in the browser can import a provider adapter. Check: `pnpm check:lint` fails on a temporary import of each kind.
 - [ ] 2.4 Verify an answer that no purge is needed (D9). Check: session tests with a planner that gives that answer for `price-101` and for `check-120`, a contract test that no tool returns the verification, and a browser test, with the scripted adapter, of the answer shown as wrong.
 - [ ] 2.5 Test that the text of a planner only chooses which fixed definitions the panel shows (`explain-what-is-in-view`, D3). Check: a test with an injected planner whose text uses "node" and "refill" and has HTML tags, in a run where the fake leads to neither definition, such as `some-price`. The panel gives both definitions once each, with their fixed words, and shows the text of the planner literally, without creating any element from it.
+- [ ] 2.6 Time limit, run in planning and late answers in the session (D12). Check: session tests with a simulated clock and a planner that answers on demand, one per scenario of "Late answers change nothing" and for "No outcome in time" and "Several calls". A late tool call is rejected and does not reach the trace. The existing tests of the fake pass without a change in their assertions.
 
 ## 3. Interface
 
 - [ ] 3.1 Choice of planner (D10), text, notice, failures and cost, each in its place (D11). Check: a browser test per scenario that names the page, on a phone and on a desktop, with the scripted adapter. The test of "Text that asks for something else" also checks the inspection after the refill when the purge does not cure the page.
-- [ ] 3.2 Stop and show the author screenshots of a finished live run, the cap reached and an unusable answer. Check: the author accepts them.
+- [ ] 3.2 The wait: heading, disabled controls with their text, focus, and one run at a time (D12). Check: a browser test per scenario of "Waiting for the live model", "One run at a time" and "No outcome in time", on a phone and on a desktop, with the scripted adapter holding its answer and a simulated clock. One test counts the requests that start a run, and one covers "Run that ended without waiting for a call".
+- [ ] 3.3 What runs in the browser and what is sent to Anthropic (D13), in the header and in the text of `index.html` for browsers without JavaScript. Check: a browser test per scenario of "What runs in the browser" and of "The page explains itself", which also looks for "Everything runs in your browser" in the whole page: present on opening, absent with the live model chosen, while it plans and after it ends.
+- [ ] 3.4 Stop and show the author screenshots of a live run that waits, a finished live run, the cap reached and an unusable answer. Check: the author accepts them.
 
 ## 4. Evals
 
 - [ ] 4.1 Write the 24 cases with their references, the judge and the baseline (D7). Check: unit tests of the judge with one right and one wrong answer of each kind, and the baseline runs over the 24 cases.
 - [ ] 4.2 **Author:** review the 24 references. Check: the author accepts them before any live run.
-- [ ] 4.3 Runner with spending stop and report. Check: tests with the scripted adapter for the stop, a failed call, and a second held-out report that does not replace the first.
+- [ ] 4.3 Runner with spending stop and report. It measures each run up to 120 seconds and marks those over the time limit (D12). Check: tests with the scripted adapter for the stop, a failed call, a slow run that keeps its real time and is not correct, and a second held-out report that does not replace the first.
 - [ ] 4.4 **Author:** run the development cases. The implementer adjusts the instructions with the reports, and counts and reports how many runs end in "too many steps". Check: a report is committed for each run, with that count.
-- [ ] 4.5 **Author:** run the held-out cases once with the final instructions. Check: the report is committed, whatever its result.
-- [ ] 4.6 Test that `evals/ready.json`, when it exists, matches the deployed instructions and a passing report (D8). Check: the test fails when one character of the instructions changes.
+- [ ] 4.5 **Author:** review the limit of 30 seconds with the times of the last development report: median, 95th percentile, maximum and runs over the limit. The implementer proposes to keep it or a new value, with a margin for the browser and the proxy. Check: `design.md` records the figures and the value that the author accepts, before 4.6. If it changes, the specs, the code and the tests use the new one.
+- [ ] 4.6 **Author:** run the held-out cases once with the final instructions. Check: the report is committed, whatever its result.
+- [ ] 4.7 Test that `evals/ready.json`, when it exists, matches the deployed instructions and a passing report (D8). Check: the test fails when one character of the instructions changes.
 
 ## 5. Close
 
-- [ ] 5.1 Update the README (planners, limits, kill switch and its delay, how to run the evals, latest result) and `AGENTS.md` (structure, commands and the wording about v1). Check: every path and command that they name exists.
+- [ ] 5.1 Update the README (planners, limits, kill switch and its delay, how to run the evals, latest result) and `AGENTS.md` (structure, commands, and the wording about v1 and about running entirely in the browser). Check: every path and command that they name exists.
 - [ ] 5.2 Run `pnpm verify`. Check: it passes without a key and without calls to the provider.
 
 ## Workflow follow-up

@@ -4,7 +4,7 @@
 
 The fake planner chooses its answer from the id of the request and never reads the text. The demo therefore proves its policy and its flow, and says nothing about whether a model can be trusted with the decision. This change puts a real model behind the same interface, under the limits of ADR 0002, and measures how often it is right before visitors see it.
 
-It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-objects` and `group-inspection-with-outcome`, which are archived, and `explain-what-is-in-view`, which has to be archived before this change starts.
+It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-objects`, `group-inspection-with-outcome` and `explain-what-is-in-view`, which are all archived.
 
 ## What Changes
 
@@ -13,6 +13,8 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 - **Spending limits that hold under concurrency**: each call reserves its maximum cost before it is sent, against a cap of 0.50 US dollars a day.
 - **A kill switch** that works without a deployment, and is off until the evals pass.
 - **A clear failure**: when the model is off, out of budget, slow or unusable, the page says which and offers the fake.
+- **A visible wait.** While the model plans, the panel says so, shows nothing of an earlier run, and the scenarios are disabled. A run without an outcome after 30 seconds ends as "no answer in time", and an answer that arrives later changes nothing.
+- **An honest statement of where things run.** With the live model, the page no longer says that everything runs in the browser: it says what does and what is sent to Anthropic.
 - **A check of "no purge needed".** After that answer, verification looks for stale objects, also when the request names no URL and nothing was inspected. If it finds any, the page says that the answer was wrong.
 - **Visible cost.** Each live run shows its model, calls, tokens, cost and time.
 - **Live evals**, run by the author and never by CI: 24 cases, 5 repetitions each, plain code as the judge, a rule-based baseline to beat, and thresholds fixed here, before seeing any result.
@@ -25,7 +27,7 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 
 ### Modified Capabilities
 
-- `demo-interface`: the page can no longer say that the model is always simulated, and shows when verification contradicts an answer.
+- `demo-interface`: the page can no longer say that the model is always simulated or that everything always runs in the browser, and shows when verification contradicts an answer.
 - `cache-invalidation`: an answer that no purge is needed is verified.
 
 ## Non-goals
@@ -49,13 +51,21 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 
 7. An answer that no purge is needed is verified against the catalogue, after the agent has finished and without telling it the result. Added on 2026-12-29, after the review of `inspect-before-planning`.
 
+## Assumptions waiting for approval (amendment of 2026-12-30)
+
+8. A live run ends 30 seconds after its text was sent, counting all its calls. The proxy applies the same limit. It is an initial value: the author reviews it with the times of the development cases, before the held-out cases are run.
+9. The evals do not cut a run at that limit, because the review needs its real time. They wait up to 120 seconds, and count a run over the limit as not correct.
+10. Not only the text goes to Anthropic: the results of the tools go too. They only hold synthetic data of the shop. The page says both. This completes assumption 5.
+11. While the model plans, the panel shows the inspection of the current run, because the current specs ask for it in every run that has one.
+12. "Changes nothing" is about the page, the run and the caches. In the proxy, the reservation of a call without an answer stays spent, as the daily cap already requires.
+
 This change states no facts about the author.
 
 ## Impact
 
 - `src/worker/`: new. The proxy, the budget, the runs and one provider adapter that uses `fetch`, without a vendor SDK.
 - `src/agent/`: the live planner, which talks to the proxy and to the MCP client.
-- `src/ui/`: the choice of planner, the text of the request, the notice, the failures and the cost.
+- `src/ui/`: the choice of planner, the text of the request, the notice, the wait, the statement of what runs where, the failures and the cost.
 - `evals/`: cases, runner and published results.
 - `wrangler.jsonc`: a script, two Durable Objects and a KV namespace. The site stops being static files only.
 - The author creates the KV namespace, stores the key as a secret, runs the live evals and deploys (G3). No DNS change.

@@ -38,7 +38,7 @@ One Durable Object holds the spending of the UTC day in whole millionths of a do
 
 Before reserving, the proxy asks the token counting endpoint of the provider, which [is free and gives an estimate that can differ by a small amount](https://platform.claude.com/docs/en/build-with-claude/token-counting). It refuses a count over 7,800, so that the real input stays under 8,000. The reservation assumes the ceiling, and the real cost replaces it afterwards. Prompt caching stays off, because its writes cost more than the plain input price that the reservation assumes.
 
-Order of the checks: kill switch, shape of the request, run, token count, reservation, call. There are no automatic retries: each one would need its own reservation.
+Order of the checks: kill switch, shape of the request, run with its time limit (D12), token count, reservation, call. There are no automatic retries: each one would need its own reservation.
 
 ### D4. Kill switch in Workers KV
 
@@ -56,7 +56,7 @@ Tests use a second adapter with scripted answers. It is selected only by a separ
 
 ### D7. Evals
 
-The runner uses the real session, MCP server, inspector and policy in Node, with the adapter called directly under the same limits per run. It approves nothing: the plan is judged by the objects that it would reach. Judging objects and not tags accepts any tag that does the same job.
+The runner uses the real session, MCP server, inspector and policy in Node, with the adapter called directly under the same limits per run, except that a slow run is marked and not cut (D12). It approves nothing: the plan is judged by the objects that it would reach. Judging objects and not tags accepts any tag that does the same job.
 
 | Group of cases | Development | Held out |
 |---|---|---|
@@ -98,13 +98,36 @@ The choice goes below the scenarios, or is very small. The first scenario has to
 | Addition | Place |
 |---|---|
 | Choice of planner, text of the request and notice about Anthropic | Outside the panel, with the scenarios (D10) |
+| Wait for the model (D12) | The outcome: the title and its explanation. The inspection of the run follows, if there is one |
+| Text that says why the scenarios are disabled | Outside the panel, with the scenarios |
+| What runs in the browser and what is sent to Anthropic (D13) | In place of the current sentence of the header |
 | Reason of a failed live run, and the action that runs the fake | The outcome: the title and its explanation |
 | Answer contradicted by the verification, with the stale objects | The outcome: the explanation of a run without a plan |
 | Model, calls, tokens, cost and time, or "no model" for the fake | One line after the definitions and right before the trace |
 
 The cost goes last because it describes the run and not its result, and because higher up it would push the decision down.
 
+### D12. The wait and its end
+
+Today `mount` in `src/ui/app.ts` has a `busy` flag that ignores a second click, and the panel keeps the previous run until the answer arrives. With the fake nobody notices. With a model, the visitor would see an old verdict for seconds and buttons that do nothing.
+
+- **The flag stays**, for both planners. Disabling the controls shows the state and does not replace the protection.
+- **The session owns the limit.** It exposes the run while it is being planned, gives the planner an `AbortSignal`, and takes whichever comes first: the answer or the end of the time. The limit and the clock are given to the session, so that tests do not wait 30 seconds. The fake has no limit.
+- **Ending a run closes it for good.** The session aborts the request and closes the MCP client of that run. What arrives later belongs to a run that is no longer the current one, and is dropped before the trace, the panel or the caches. Comparing the run matters more than aborting, because an answer can already be on its way.
+- **The proxy applies the limit too**, from the moment that it creates the run, and gives each call only the time left. Without this, a browser that has given up could leave a call running. The reservation of that call stays spent (D3).
+- **Disabled look.** The specs ask for a contrast of 4.5:1 in every state and for no state told by colour alone, so fading the text is not enough. The focus goes to the heading when the wait starts, because a disabled button loses it.
+
+30 seconds is a guess, since nothing has been measured. The evals run in Node, without the browser and the proxy in between, so the review has to leave a margin over their times. They let a run last up to 120 seconds: cutting it at 30 would hide how long the slow ones take. The review comes after the development cases and before the held-out ones, because the limit decides which runs are correct.
+
+### D13. What runs where
+
+The header says "Everything runs in your browser." With the live model that is false, also for a finished live run that is still in the panel after the visitor goes back to the fake. The sentence therefore depends on both the choice and the run in the panel. On opening, the fake is chosen and the sentence is true, so the longer text does not use the 31 px of D10.
+
+Not only the text of the visitor leaves the browser: each result of a tool goes back to the model. They are synthetic, but the page has to say it.
+
 ## Risks / Trade-offs
+
+- **A limit of 30 seconds may cut good answers.** → The run fails with its reason and offers the fake. The review with measured times corrects the value.
 
 - **One visitor can spend the budget of the day.** → The loss is at most 0.50 US dollars and the fake still works. [Cloudflare advises against limiting by IP](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), and accounts are out of scope. Revisit if it happens.
 - **The model may not reach the thresholds.** → The change still ships, with the live model off and the report published. The author then decides on other instructions or another model, with a new held-out set if the old one has been used to tune.
