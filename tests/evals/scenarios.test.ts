@@ -120,7 +120,7 @@ const ANSWERS = [
     request: "check-120",
     status: "no-purge",
     outcome: "no purge needed",
-    steps: ["request", "inspection", "mcp-call", "no-purge"],
+    steps: ["request", "inspection", "mcp-call", "verification", "no-purge"],
   },
   {
     name: "question to the visitor",

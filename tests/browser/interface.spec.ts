@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
   approve,
+  ask,
   CHECK,
   CHECKOUT,
   choose,
@@ -8,16 +9,20 @@ import {
   failNext,
   FOOTER,
   impact,
+  live,
   objects,
   OLD_NAME,
   openReport,
   outcome,
   panel,
+  PLANNING,
   PRICE,
   reject,
   RENAME,
+  request,
   retry,
   SCENARIOS,
+  send,
   SIZE_GUIDE,
   SIZES,
   SOME_PRICE,
@@ -96,6 +101,23 @@ const STATES: Readonly<Record<string, (page: Page) => Promise<void>>> = {
     await openReport(page);
   },
   question: (page) => choose(page, SOME_PRICE, /Which product/),
+  "live model chosen": (page) => live(page).check(),
+  "live model, without a text": async (page) => {
+    await live(page).check();
+    await request(page).fill(" ");
+    await send(page).click();
+  },
+  "live model planning": (page) => ask(page, PRICE, "[hold]", PLANNING),
+  "live model planning, with an inspection": async (page) => {
+    await ask(page, OLD_NAME, "[hold]", PLANNING);
+    await openReport(page);
+  },
+  "live model, accepted": async (page) => {
+    await ask(page, PRICE, "Product 101 has a new price", /Accepted/);
+    await page.getByText(/^Trace of the run/).click();
+  },
+  "live model, cap reached": (page) => ask(page, PRICE, "[budget empty]", /daily cap/),
+  "live model, contradicted": (page) => ask(page, PRICE, "[nothing]", /contradicts/),
 };
 
 const top = async (element: Locator) => (await element.boundingBox())?.y ?? Number.NaN;
@@ -106,7 +128,11 @@ for (const viewport of SIZES) {
 
     test("the first view explains the demo and offers a scenario", async ({ page }) => {
       await expectVisible(page.getByText("The agent has no tool that can purge."));
-      await expectVisible(page.getByText("The shop, the caches and the model are simulated."));
+      await expectVisible(
+        page.getByText(
+          "The shop and the caches are simulated, and so is the model unless you choose the live one.",
+        ),
+      );
       await expectVisible(page.getByRole("list", { name: "How a run works" }));
       await expectVisible(page.getByRole("button", { name: PRICE }));
     });

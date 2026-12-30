@@ -1,3 +1,4 @@
+import type { Failure, Usage } from "../protocol/live.ts";
 import type { LayerImpact } from "./blast-radius.ts";
 import type { Execution } from "./executor.ts";
 import type { InspectionReport } from "./inspection.ts";
@@ -22,6 +23,14 @@ export type TraceStep =
       readonly tool: string;
       readonly args: Readonly<Record<string, unknown>>;
     }
+  /** What a live run used, once its planning has ended. */
+  | {
+      readonly kind: "model";
+      readonly model: string;
+      readonly usage: Usage;
+      readonly seconds: number;
+    }
+  | { readonly kind: "failed"; readonly reason: Failure }
   | { readonly kind: "plan"; readonly plan: Plan }
   | {
       readonly kind: "no-purge";
@@ -39,8 +48,8 @@ export type TraceStep =
   | { readonly kind: "execution"; readonly attempt: number; readonly result: Execution }
   | {
       readonly kind: "verification";
-      /** What the layers had just been through. */
-      readonly after: "purge" | "refill";
+      /** What it follows: a change in the layers, or an answer that they need none. */
+      readonly after: "purge" | "refill" | "answer";
       readonly stale: StaleObjects;
     }
   | { readonly kind: "refill"; readonly stored: Refill };

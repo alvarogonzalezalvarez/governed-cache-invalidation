@@ -117,7 +117,8 @@ summary {
   font-weight: 650;
 }
 button,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
   background: var(--page);
@@ -129,6 +130,14 @@ select {
 button,
 summary {
   cursor: pointer;
+}
+/* The dashed border tells it apart without the colour. */
+button:disabled,
+.actions button:first-child:disabled {
+  cursor: not-allowed;
+  background: var(--page);
+  border: 1px dashed var(--quiet);
+  color: var(--quiet);
 }
 :focus-visible {
   outline: 3px solid var(--action);
@@ -149,7 +158,7 @@ summary {
   width: 100%;
   text-align: left;
 }
-.scenarios button:hover {
+.scenarios button:enabled:hover {
   border-color: var(--action);
 }
 .scenarios [aria-pressed="true"] {
@@ -157,6 +166,53 @@ summary {
   border-color: var(--action);
   box-shadow: inset 0 0 0 1px var(--action);
   font-weight: 650;
+}
+/* The marked scenario keeps its mark while it is disabled. */
+.scenarios [aria-pressed="true"]:disabled {
+  background: var(--chosen);
+  box-shadow: none;
+}
+.waiting {
+  margin-top: 0.5rem;
+}
+.planner {
+  display: grid;
+  gap: 0.35rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.planner legend {
+  padding: 0;
+  font-weight: 650;
+}
+.planner > label {
+  padding: 0.3rem 0;
+}
+.editor {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+.editor[hidden] {
+  display: none;
+}
+.editor label {
+  font-weight: 650;
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+.hint {
+  color: var(--quiet);
+}
+.problem {
+  color: var(--bad);
+  font-weight: 650;
+}
+.problem:empty {
+  display: none;
 }
 .option {
   margin-top: 1rem;
@@ -431,5 +487,9 @@ thead th {
   }
   .content {
     gap: 0.8rem;
+  }
+  /* Keeps the first scenario in view, also with a font that is a little wider. */
+  .columns {
+    padding-top: 1rem;
   }
 }

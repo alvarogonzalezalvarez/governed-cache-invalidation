@@ -1,8 +1,11 @@
+import type { Client } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { createFakePlanner } from "../../src/agent/fake-planner.ts";
 import { fingerprint } from "../../src/domain/layers.ts";
 import { createWorld } from "../../src/domain/world.ts";
 import { connectClient, createServer } from "../../src/mcp/server.ts";
+import { Session } from "../../src/ui/session.ts";
+import { ENDING, MCP_TOOLS } from "../../src/worker/tools.ts";
 
 async function setup() {
   const world = createWorld();
@@ -14,6 +17,8 @@ async function setup() {
 const allTags = [
   ...new Set([...createWorld().catalogue.values()].flatMap((object) => object.tags)),
 ];
+
+const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name);
 
 describe("tool surface", () => {
   it("offers the four read and plan tools and no execution tool", async () => {
@@ -27,6 +32,18 @@ describe("tool surface", () => {
     ]);
     expect(tools.every((tool) => tool.annotations?.readOnlyHint)).toBe(true);
   });
+
+  it("is the one that the proxy describes to the model, which adds only the ending", async () => {
+    const { client } = await setup();
+    const { tools } = await client.listTools();
+    const served = tools.map(({ name, description, inputSchema }) => {
+      const { $schema, ...schema } = inputSchema;
+      expect($schema).toBeDefined();
+      return { name, description, inputSchema: schema };
+    });
+    expect(MCP_TOOLS.toSorted(byName)).toEqual(served.toSorted(byName));
+    expect(served.map(({ name }) => name)).not.toContain(ENDING.name);
+  });
 });
 
 describe("call record", () => {
@@ -38,6 +55,34 @@ describe("call record", () => {
     ];
     for (const attempt of attempts) await client.callTool(attempt).catch(() => {});
     expect(calls).toEqual(["purge_tag", "plan_invalidation"]);
+  });
+});
+
+describe("verification of an answer without a purge", () => {
+  it("is not in any tool, before the answer or after it", async () => {
+    const seen: string[] = [];
+    const clients: Client[] = [];
+    const ask = async (client: Client): Promise<void> => {
+      const { tools } = await client.listTools();
+      const args = { tag: "price:es", tags: ["price:es"], layerOrder: ["redis"] };
+      for (const { name } of tools) {
+        seen.push(JSON.stringify(await client.callTool({ name, arguments: args })));
+      }
+    };
+    const session = new Session({
+      plan: async (_, client) => {
+        clients.push(client);
+        await ask(client);
+        return { kind: "no-purge", reason: "All is well." };
+      },
+    });
+    const run = await session.start("price-101");
+    expect(run.status).toBe("contradicted");
+    expect(seen).toHaveLength(4);
+    for (const result of seen) expect(result).not.toMatch(/stale|verif|contradict/i);
+    // The verification ran with the client already closed.
+    const late = clients.map((client) => client.callTool({ name: "read_inspection" }));
+    await expect(Promise.all(late)).rejects.toThrow();
   });
 });
 

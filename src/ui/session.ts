@@ -1,10 +1,15 @@
 import * as z from "zod";
 import { createFakePlanner } from "../agent/fake-planner.ts";
-import type { Planner, PlannerAnswer } from "../agent/planner.ts";
+import {
+  PlanningFailure,
+  type Planner,
+  type PlannerAnswer,
+  type PlanningRequest,
+} from "../agent/planner.ts";
 import { changeContent } from "../domain/catalogue.ts";
 import { Executor, type Approval } from "../domain/executor.ts";
-import { placeName, unequalCopies, type InspectionReport } from "../domain/inspection.ts";
-import type { LayerName, Layers } from "../domain/layers.ts";
+import { placeName, unequalCopies } from "../domain/inspection.ts";
+import type { LayerName } from "../domain/layers.ts";
 import { refill } from "../domain/refill.ts";
 import { changedBy, REQUESTS } from "../domain/requests.ts";
 import { review, type Review } from "../domain/review.ts";
@@ -14,6 +19,7 @@ import { urlOf } from "../domain/urls.ts";
 import { findStale, type StaleObjects } from "../domain/verification.ts";
 import { createWorld, type World } from "../domain/world.ts";
 import { connectClient, createServer } from "../mcp/server.ts";
+import { MODEL, NO_USAGE, type Failure, type Usage } from "../protocol/live.ts";
 
 /** A planner may be a model, so its answer is checked before anything uses it. */
 const ANSWER: z.ZodType<PlannerAnswer> = z.discriminatedUnion("kind", [
@@ -26,6 +32,8 @@ const ANSWER: z.ZodType<PlannerAnswer> = z.discriminatedUnion("kind", [
 ]);
 
 export type RunStatus =
+  | "planning"
+  | "failed"
   | "no-purge"
   | "contradicted"
   | "question"
@@ -44,80 +52,179 @@ export type RunOutcome =
       /** The copies that the inspection found different or incomplete, in words. */
       readonly contradictedBy: readonly string[];
     }
-  | { readonly kind: "question"; readonly question: string };
+  | { readonly kind: "question"; readonly question: string }
+  | { readonly kind: "planning" }
+  /** A live run without a valid outcome. */
+  | { readonly kind: "failed"; readonly reason: Failure };
 
 export interface Run {
   status: RunStatus;
-  readonly outcome: RunOutcome;
+  outcome: RunOutcome;
+  /** Whether a real model planned it. */
+  readonly live: boolean;
   /** What happened before the run, when the scenario has a prepared starting state. */
   readonly before?: string;
   readonly trace: TraceStep[];
 }
 
+export interface SessionClock {
+  /** In milliseconds. Only differences matter. */
+  now(): number;
+  /** Runs the task once, after so many milliseconds, unless it is cancelled before. */
+  after(ms: number, task: () => void): () => void;
+}
+
+const CLOCK: SessionClock = {
+  now: () => performance.now(),
+  after: (ms, task) => {
+    const timer = setTimeout(task, ms);
+    return () => clearTimeout(timer);
+  },
+};
+
+/** The planner of the live runs, and how long each of them may take without an outcome. */
+export interface LivePlanning {
+  readonly planner: Planner;
+  readonly limit: number;
+  readonly clock?: SessionClock;
+}
+
+interface Planning {
+  readonly run: Run;
+  readonly asked: PlanningRequest;
+  readonly server: ReturnType<typeof createServer>;
+}
+
 /** One visitor's shop and the current run. It is the only caller of the executor. */
 export class Session {
   readonly #planner: Planner;
+  readonly #live: LivePlanning | undefined;
   #world: World = createWorld();
   #executor = new Executor(this.#world.layers);
   #run: Run | undefined;
   #approval: Approval | undefined;
   #attempt = 0;
 
-  constructor(planner: Planner = createFakePlanner()) {
+  constructor(planner: Planner = createFakePlanner(), live?: LivePlanning) {
     this.#planner = planner;
+    this.#live = live;
   }
 
   get world(): World {
     return this.#world;
   }
 
+  /** The current run, also while it is being planned. */
   get run(): Run | undefined {
     return this.#run;
   }
 
-  /** Discards the previous run and starts another one on the starting state of its request. */
-  async start(requestId: string): Promise<Run> {
+  /**
+   * Discards the previous run and starts another one on the starting state of its request. With a
+   * text, the live model plans for that text in place of the fake.
+   */
+  async start(requestId: string, text?: string): Promise<Run> {
     const request = REQUESTS.find((candidate) => candidate.id === requestId);
     if (!request) throw new Error(`Unknown request: ${requestId}`);
     this.#reset(createWorld(undefined, request.past?.events));
     const { catalogue, layers, inspector } = this.#world;
     changeContent(catalogue, request.changes?.(catalogue) ?? [], request.edit);
 
-    const { id, text, url } = request;
+    const asked: PlanningRequest = { id: request.id, text: text ?? request.text };
     const trace: TraceStep[] = [
-      { kind: "request", id, text, changed: changedBy(request, catalogue) },
+      { kind: "request", ...asked, changed: changedBy(request, catalogue) },
     ];
-    const report = url === undefined ? undefined : inspector.inspect(url);
+    const report = request.url === undefined ? undefined : inspector.inspect(request.url);
     if (report) trace.push({ kind: "inspection", moment: "before-plan", report });
+    const run: Run = {
+      status: "planning",
+      outcome: { kind: "planning" },
+      live: text !== undefined,
+      ...(request.past && { before: request.past.text }),
+      trace,
+    };
+    this.#run = run;
 
+    const planning = { run, asked, server: createServer(layers, report) };
     let answer: PlannerAnswer;
     try {
-      const client = await connectClient(createServer(layers, report), (tool, args) => {
-        trace.push({ kind: "mcp-call", tool, args });
-      });
-      answer = ANSWER.parse(
-        await this.#planner.plan({ id, text }, client).finally(() => client.close()),
-      );
+      answer = await (run.live ? this.#planLive(planning) : this.#plan(planning));
     } catch (error) {
+      if (error instanceof PlanningFailure && run.live) {
+        run.outcome = { kind: "failed", reason: error.reason };
+        run.status = "failed";
+        trace.push(run.outcome);
+        return run;
+      }
       // The content change and the inspection came first, so a failure leaves a clean shop.
       this.#reset(createWorld());
       throw error;
     }
 
-    const outcome = conclude(layers, answer, report);
-    if (outcome.kind === "plan") {
-      const { plan, verdict, impact } = outcome.review;
+    // The client of the agent is closed by now, so it cannot learn what comes next.
+    if (answer.kind === "plan") {
+      const reviewed = review(layers, answer.plan);
+      const { plan, verdict, impact } = reviewed;
       trace.push({ kind: "plan", plan }, { kind: "policy", verdict, impact });
+      run.outcome = { kind: "plan", review: reviewed };
+    } else if (answer.kind === "question") {
+      trace.push(answer);
+      run.outcome = answer;
     } else {
-      trace.push(outcome);
+      // Verified before the outcome is written down, because it can contradict it.
+      this.#verify(run, "answer");
+      const contradictedBy = report ? unequalCopies(report).map(placeName) : [];
+      run.outcome = { ...answer, contradictedBy };
+      trace.push(run.outcome);
     }
-    this.#run = {
-      status: startStatus(outcome),
-      outcome,
-      ...(request.past && { before: request.past.text }),
-      trace,
+    run.status = startStatus(run);
+    return run;
+  }
+
+  async #plan({ run, asked, server }: Planning): Promise<PlannerAnswer> {
+    const client = await connectClient(server, (tool, args) => {
+      run.trace.push({ kind: "mcp-call", tool, args });
+    });
+    return ANSWER.parse(await this.#planner.plan(asked, client).finally(() => client.close()));
+  }
+
+  /** Waits for the live model until its time is over. What it does later reaches nothing. */
+  async #planLive({ run, asked, server }: Planning): Promise<PlannerAnswer> {
+    if (!this.#live) throw new Error("The session has no live model.");
+    const { planner, limit, clock = CLOCK } = this.#live;
+    const started = clock.now();
+    const controller = new AbortController();
+    let open = true;
+    let usage: Usage = NO_USAGE;
+    const outOfTime = Promise.withResolvers<never>();
+    const cancel = clock.after(limit, () => {
+      outOfTime.reject(new PlanningFailure("no-answer-in-time"));
+    });
+
+    const client = await connectClient(server, (tool, args) => {
+      if (open) run.trace.push({ kind: "mcp-call", tool, args });
+    });
+    const context = {
+      signal: controller.signal,
+      report: (used: Usage): void => {
+        if (open) usage = used;
+      },
     };
-    return this.#run;
+    try {
+      return ANSWER.parse(
+        await Promise.race([planner.plan(asked, client, context), outOfTime.promise]),
+      );
+    } catch (error) {
+      // Whatever a model or its proxy did wrong, the visitor gets a reason of the fixed list.
+      throw error instanceof PlanningFailure ? error : new PlanningFailure("unusable-answer");
+    } finally {
+      open = false;
+      cancel();
+      const seconds = (clock.now() - started) / 1000;
+      run.trace.push({ kind: "model", model: MODEL, usage, seconds });
+      controller.abort();
+      await client.close();
+    }
   }
 
   #reset(world: World): void {
@@ -183,7 +290,7 @@ export class Session {
     this.#verify(run, "refill");
   }
 
-  #verify(run: Run, after: "purge" | "refill"): StaleObjects {
+  #verify(run: Run, after: "purge" | "refill" | "answer"): StaleObjects {
     const stale = findStale(this.#world.catalogue, this.#world.layers);
     run.trace.push({ kind: "verification", after, stale });
     return stale;
@@ -211,21 +318,26 @@ function urlsToInspect(
   return chosen === undefined || namedIsStale ? urls : [...urls, urlOf(chosen)];
 }
 
-/** What the answer means for the run. The planner's word is compared with the inspection. */
-function conclude(
-  layers: Layers,
-  answer: PlannerAnswer,
-  report: InspectionReport | undefined,
-): RunOutcome {
-  if (answer.kind === "plan") return { kind: "plan", review: review(layers, answer.plan) };
-  if (answer.kind === "question") return answer;
-  return { ...answer, contradictedBy: report ? unequalCopies(report).map(placeName) : [] };
+/** Whether the caches or the inspection say otherwise than an answer that no purge is needed. */
+function isContradicted(contradictedBy: readonly string[], trace: readonly TraceStep[]): boolean {
+  const stale = trace.flatMap((step) =>
+    step.kind === "verification" ? Object.values(step.stale).flat() : [],
+  );
+  return contradictedBy.length > 0 || stale.length > 0;
 }
 
-function startStatus(outcome: RunOutcome): RunStatus {
-  if (outcome.kind === "plan") {
-    return outcome.review.verdict.accepted ? "awaiting-approval" : "blocked";
+/** How a run stands when the planner has answered. */
+function startStatus({ outcome, trace }: Run): RunStatus {
+  switch (outcome.kind) {
+    case "plan":
+      return outcome.review.verdict.accepted ? "awaiting-approval" : "blocked";
+    case "no-purge":
+      return isContradicted(outcome.contradictedBy, trace) ? "contradicted" : "no-purge";
+    case "question":
+    case "planning":
+    case "failed":
+      return outcome.kind;
+    default:
+      return outcome satisfies never;
   }
-  if (outcome.kind === "question") return "question";
-  return outcome.contradictedBy.length > 0 ? "contradicted" : "no-purge";
 }

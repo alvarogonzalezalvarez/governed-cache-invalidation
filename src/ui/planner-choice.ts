@@ -1,0 +1,95 @@
+import { MAX_TEXT, validText } from "../protocol/live.ts";
+import { button, h } from "./dom.ts";
+
+export interface PlannerChoice {
+  readonly view: HTMLElement;
+  readonly isLive: () => boolean;
+  /** Goes back to the simulated model. */
+  readonly chooseFake: () => void;
+  /** Puts the text of a scenario in the editor. */
+  readonly fill: (text: string) => void;
+  /** While a run waits, no text can be sent. */
+  readonly setDisabled: (disabled: boolean) => void;
+}
+
+interface Events {
+  readonly changed: () => void;
+  readonly send: (text: string) => void;
+}
+
+/** The simulated model by default, or the live one with the text that it gets. */
+export function plannerChoice({ changed, send }: Events): PlannerChoice {
+  const option = (value: string, label: string) => {
+    const input = h("input", { type: "radio", name: "planner", value });
+    input.addEventListener("change", update);
+    return { input, label: h("label", {}, input, " ", label) };
+  };
+  const fake = option("fake", "Simulated model");
+  const live = option("live", "Live model, Claude Haiku 5.5");
+  fake.input.checked = true;
+
+  const text = h("textarea", { id: "text", rows: "3", "aria-describedby": "range problem" });
+  const problem = h("p", { id: "problem", class: "problem", role: "alert" });
+  const sender = button("Send to the live model", () => {
+    const valid = validText(text.value);
+    explain(valid === undefined);
+    if (valid === undefined) text.focus();
+    else send(valid);
+  });
+  const editor = h(
+    "div",
+    { class: "editor" },
+    h(
+      "p",
+      { class: "notice" },
+      h("strong", {}, "Your text goes to Anthropic, which runs the model."),
+      " Do not include personal data.",
+    ),
+    h("label", { for: "text" }, "Text of the request"),
+    text,
+    h(
+      "p",
+      { id: "range", class: "hint" },
+      `From 1 to ${MAX_TEXT} characters. Only the text changes: the content change and the starting state stay those of the chosen scenario.`,
+    ),
+    problem,
+    h("p", { class: "actions" }, sender),
+  );
+  editor.hidden = true;
+
+  function explain(invalid: boolean): void {
+    text.setAttribute("aria-invalid", String(invalid));
+    problem.textContent = !invalid
+      ? ""
+      : text.value.trim() === ""
+        ? "Nothing was sent: the text is empty."
+        : `Nothing was sent: the text has ${text.value.length} characters, and the maximum is ${MAX_TEXT}.`;
+  }
+  function update(): void {
+    editor.hidden = !live.input.checked;
+    changed();
+  }
+
+  return {
+    view: h(
+      "fieldset",
+      { class: "planner" },
+      h("legend", {}, "Model that plans"),
+      fake.label,
+      live.label,
+      editor,
+    ),
+    isLive: () => live.input.checked,
+    chooseFake: () => {
+      fake.input.checked = true;
+      update();
+    },
+    fill: (value) => {
+      text.value = value;
+      explain(false);
+    },
+    setDisabled: (disabled) => {
+      sender.disabled = disabled;
+    },
+  };
+}
