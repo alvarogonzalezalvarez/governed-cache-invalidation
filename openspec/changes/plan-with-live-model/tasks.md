@@ -4,10 +4,10 @@ Each task names the check that proves it is done. Tasks marked **Author** need t
 
 ## 1. Proxy with a scripted model
 
-- [ ] 1.1 Add the Worker, its two Durable Objects, the KV binding and the test configuration (D1, D5, D6). Check: `pnpm test:browser` passes with the page unchanged, `/api/*` answers with the headers of D6, and the production configuration has no scripted adapter.
-- [ ] 1.2 Budget (D3). Check: tests for 20 concurrent reservations with room for one, an unknown cost, a replaced reservation and a change of UTC day.
-- [ ] 1.3 Runs: 4 calls, results accepted once, deletion after 10 minutes. Check: a test per scenario of "Limits per run" and "Forgotten run", and for "Results after the limit", "Request that names a limit" and a call that is given only the time left (D12), with a simulated clock. The test of the limit tries it in the body, the query and the headers, when starting a run and when sending results.
-- [ ] 1.4 Closed requests, fixed list of reasons and kill switch (D4). Check: a test per scenario of "Closed proxy" and "Kill switch", and a test that finds no request text in the logs.
+- [x] 1.1 Add the Worker, its two Durable Objects, the KV binding and the test configuration (D1, D5, D6). Check: `pnpm test:browser` passes with the page unchanged, `/api/*` answers with the headers of D6, and the production configuration has no scripted adapter.
+- [x] 1.2 Budget (D3). Check: tests for 20 concurrent reservations with room for one, an unknown cost, a replaced reservation and a change of UTC day.
+- [x] 1.3 Runs: 4 calls, results accepted once, deletion after 10 minutes. Check: a test per scenario of "Limits per run" and "Forgotten run", and for "Results after the limit", "Request that names a limit" and a call that is given only the time left (D12), with a simulated clock. The test of the limit tries it in the body, the query and the headers, when starting a run and when sending results.
+- [x] 1.4 Closed requests, fixed list of reasons and kill switch (D4). Check: a test per scenario of "Closed proxy" and "Kill switch", and a test that finds no request text in the logs.
 
 ## 2. Live planner
 
