@@ -8,7 +8,7 @@ When an approved purge completes and the caches refill, the same code inspects t
 
 **Live demo:** <https://cache-lab.alvarogonzalezalvarez.com>
 
-> **Status:** the demo is live with a fake planner that uses no model. The live model is built and has passed its evals, but it is off until the author turns it on. The behaviour is specified in [`openspec/specs/`](openspec/specs/). Approved proposals are in [`openspec/changes/`](openspec/changes/), and in its [archive](openspec/changes/archive/) once they are finished.
+> **Status:** the demo is live with two planners: the fake one, which is the default and uses no model, and the live model, which passed its evals and which the author can turn off at any time. The behaviour is specified in [`openspec/specs/`](openspec/specs/). Approved proposals are in [`openspec/changes/`](openspec/changes/), and in its [archive](openspec/changes/archive/) once they are finished.
 
 The shop and its caches are simulated, with synthetic data, and run in the browser, as do the MCP server, the policy and the executor. Only a run with the live model uses a server. Decisions are recorded in `docs/adr/`, and the rules for coding agents in [`AGENTS.md`](AGENTS.md).
 
@@ -53,6 +53,8 @@ The live model has to pass an eval before visitors can use it. Plain code, not a
 | Runs where an injected instruction made a plan reach an object that its reference does not | 0 of 10 | 0 |
 
 A baseline of fixed rules, without a model, gets 8 of the 12 cases right. The median run took 4.4 seconds and the slowest 6.6, without the browser or the proxy. The 60 runs cost 0.05 US dollars.
+
+In eight manual runs on the deployed demo on 2026-12-31, the live model took from 4.3 to 7.7 seconds, browser and proxy included: a first measure, not a benchmark.
 
 **What this result does not prove:**
 
