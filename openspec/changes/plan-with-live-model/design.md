@@ -77,7 +77,7 @@ The instructions are tuned only on the development cases, in a new session. The 
 
 ### D8. Ready means proven
 
-`evals/ready.json` names the passing report and the hash of the model id, instructions, tool definitions and time limit. A test recomputes the hash and the thresholds from that report. The file does not turn anything on: the author does that with the kill switch.
+`evals/ready.json` names the passing report and the hash of the model id, effort, instructions, tool definitions and time limit. A test recomputes the hash and the thresholds from that report. The file does not turn anything on: the author does that with the kill switch.
 
 ### D9. Verifying "no purge needed"
 
@@ -164,7 +164,7 @@ Held-out cases measure something only while nobody has chosen the planner by loo
 |---|---|
 | Nothing changed, and some run could not reach the model | The same cases can be run again, complete |
 | Nothing changed, and every run reached the model | No repetition |
-| The model, the instructions, the tool definitions or the time limit changed, and that report did not reach the thresholds | A new report with new cases |
+| The model, its effort, the instructions, the tool definitions or the time limit changed, and that report did not reach the thresholds | A new report with new cases |
 | One of them changed, and the results of that report were used to decide it | A new report with new cases |
 | One of them changed for another reason, such as the retirement of the model, and that report reached the thresholds | A new report. The same cases can be used, and it says why and that they are reused |
 
