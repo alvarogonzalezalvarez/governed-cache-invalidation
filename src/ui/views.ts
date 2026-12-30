@@ -301,39 +301,64 @@ function refillView(run: Run, world: World) {
   );
 }
 
-/** Every term that the panel uses, once each. Its reports are closed at first, so not in them. */
-function definitionsView(run: Run, inspections: Inspections | undefined) {
-  const terms: [term: string, definition: string][] = [];
-  if (run.outcome.kind === "plan") {
-    terms.push([
-      "Blast radius",
-      `The share of a cache that a plan would purge: the policy allows up to ${LIMIT}.`,
-    ]);
-    if (run.outcome.review.verdict.violations.some(({ rule }) => rule === "protected-tag")) {
-      terms.push([
-        "Protected",
-        "A tag that no plan may purge, because a mistake there would cost too much.",
-      ]);
-    }
-  }
-  if (inspections && currentReports(inspections).some(({ known }) => known)) {
-    terms.push(
-      ["Node", "One of the two Varnish servers behind a load balancer, each with its own copies."],
-      ["Fresh answer", "What the shop itself answers now, without any cache in between."],
-    );
-  }
-  if (steps(run, "refill").length > 0) {
-    terms.push([
-      "Refill",
+/** A term, the forms in which a text may use it, and its only definition. */
+const GLOSSARY = [
+  {
+    term: "Blast radius",
+    forms: ["blast radius"],
+    definition: `The share of a cache that a plan would purge: the policy allows up to ${LIMIT}.`,
+  },
+  {
+    term: "Protected",
+    forms: ["protected"],
+    definition: "A tag that no plan may purge, because a mistake there would cost too much.",
+  },
+  {
+    term: "Node",
+    forms: ["node", "nodes"],
+    definition: "One of the two Varnish servers behind a load balancer, each with its own copies.",
+  },
+  {
+    term: "Fresh answer",
+    forms: ["fresh answer", "fresh answers"],
+    definition: "What the shop itself answers now, without any cache in between.",
+  },
+  {
+    term: "Refill",
+    forms: ["refill", "refills", "refilled"],
+    definition:
       "The visits after a purge that make the caches store copies again, including an old one if a cache nearer the shop still holds it.",
-    ]);
-  }
-  if (terms.length === 0) return [];
+  },
+] as const;
+
+type Term = (typeof GLOSSARY)[number]["term"];
+
+/** The text of a part in view when it is drawn: every `details` starts closed. */
+function textInView(part: Node): string {
+  const children = [...part.childNodes];
+  if (children.length === 0) return part.textContent ?? "";
+  return children
+    .filter(({ nodeName }) => part.nodeName !== "DETAILS" || nodeName === "SUMMARY")
+    .map(textInView)
+    .join(" ");
+}
+
+/**
+ * The terms that the text in view uses, and those defined in any case, once each. The text may come
+ * from a model: it only chooses among the fixed definitions.
+ */
+function definitionsView(text: string, always: readonly Term[]) {
+  const words = text.replaceAll(/\s+/g, " ");
+  const defined = GLOSSARY.filter(
+    ({ term, forms }) =>
+      always.includes(term) || new RegExp(`\\b(?:${forms.join("|")})\\b`, "i").test(words),
+  );
+  if (defined.length === 0) return [];
   return [
     h(
       "dl",
       {},
-      terms.flatMap(([term, definition]) => [h("dt", {}, term), h("dd", {}, definition)]),
+      defined.flatMap(({ term, definition }) => [h("dt", {}, term), h("dd", {}, definition)]),
     ),
   ];
 }
@@ -394,10 +419,22 @@ function copyView(copy: InspectedCopy) {
   );
 }
 
-/** The copies, the footprint and the limits of a report, and what led to the state it found. */
-function reportBody(report: KnownReport, before: string | undefined) {
+/** What led to the state that the inspection made before the plan found. */
+const beforeView = (before: string | undefined) =>
+  before !== undefined && h("p", {}, h("strong", {}, "Before this run: "), before);
+
+const REPORT_PARTS = "the inspection: copies, footprint and limits";
+
+/** What the control of a report does. The style sheet shows one of the two, so no script has to. */
+const controlText = (url: string) => [
+  h("span", { class: "when-closed" }, `Show ${REPORT_PARTS}`),
+  h("span", { class: "when-open" }, `Hide ${REPORT_PARTS}`),
+  h("span", { class: "unseen" }, ` for ${url}`),
+];
+
+/** The copies, the footprint and the limits of a report. */
+function reportBody(report: KnownReport) {
   return [
-    before !== undefined && h("p", {}, h("strong", {}, "Before this run: "), before),
     h("ul", { class: "copies" }, report.copies.map(copyView)),
     h("h4", {}, "What the inspection changed"),
     ...report.footprint.map((line) => h("p", {}, line)),
@@ -406,7 +443,7 @@ function reportBody(report: KnownReport, before: string | undefined) {
   ];
 }
 
-/** One inspection: its conclusion, why the object is stale, and the control of its report. */
+/** One inspection: what led to it if it is told here, its conclusion, why the object is stale, and the control of its report. */
 function inspectionView(
   report: InspectionReport,
   id: string,
@@ -418,6 +455,7 @@ function inspectionView(
   const isChosen = report === chosen?.report;
   const title = previous ? "Inspection after the purge: " : "Inspection before planning: ";
   const summary = [
+    beforeView(before),
     h(
       "p",
       { class: "conclusion" },
@@ -440,14 +478,7 @@ function inspectionView(
     h(
       "details",
       { class: "report" },
-      h(
-        "summary",
-        {},
-        // The style sheet shows one of the two, so no script has to follow the state.
-        h("span", { class: "when-closed" }, `Show ${REPORT_PARTS}`),
-        h("span", { class: "when-open" }, `Hide ${REPORT_PARTS}`),
-        h("span", { class: "unseen" }, ` for ${report.url}`),
-      ),
+      h("summary", {}, controlText(report.url)),
       h(
         "div",
         { class: "body" },
@@ -458,13 +489,11 @@ function inspectionView(
           code(report.url),
           (previous || chosen) && " after the purge",
         ),
-        reportBody(report, previous ? undefined : before),
+        reportBody(report),
       ),
     ),
   );
 }
-
-const REPORT_PARTS = "the inspection: copies, footprint and limits";
 
 /** The current inspections, what they cover, and the one that a purge has made old. */
 function inspectionsView(run: Run, world: World, inspections: Inspections) {
@@ -479,7 +508,7 @@ function inspectionsView(run: Run, world: World, inspections: Inspections) {
         inspections,
         causeOf(run, world, keyOf(report.url)),
         spreadAny,
-        run.before,
+        previous ? undefined : run.before,
       ),
     ),
     ...(previous || chosen
@@ -507,8 +536,14 @@ function previousView(report: KnownReport, before: string | undefined) {
   return h(
     "details",
     { class: "previous" },
-    h("summary", {}, previousTitle(report)),
-    h("div", { class: "inspection" }, h("p", {}, report.conclusion), reportBody(report, before)),
+    h("summary", {}, `${previousTitle(report)}. `, controlText(report.url)),
+    h(
+      "div",
+      { class: "inspection" },
+      beforeView(before),
+      h("p", {}, report.conclusion),
+      reportBody(report),
+    ),
   );
 }
 
@@ -603,8 +638,8 @@ export function panelView(run: Run, world: World, actions: Actions) {
   const inspections = inspectionsOf(run);
   const inspected = inspections ? inspectionsView(run, world, inspections) : [];
   const { outcome: answer } = run;
-  return [
-    ...(answer.kind === "plan"
+  const parts =
+    answer.kind === "plan"
       ? [
           ...verdictView(run, answer.review),
           ...inspected,
@@ -614,10 +649,17 @@ export function panelView(run: Run, world: World, actions: Actions) {
             ? [h("p", { class: "actions" }, button("Retry", actions.retry))]
             : []),
         ]
-      : [...answerView(answer), ...inspected]),
-    ...definitionsView(run, inspections),
-    traceDetails(run),
+      : [...answerView(answer), ...inspected];
+  const trace = traceDetails(run);
+  const text = [outcome(run).title, ...[...parts, trace].map(textInView)].join(" ");
+  // A plan shows its blast radius without the words, and a report may use both terms once open.
+  const always: Term[] = [
+    ...(answer.kind === "plan" ? (["Blast radius"] as const) : []),
+    ...(inspections && currentReports(inspections).some(({ known }) => known)
+      ? (["Node", "Fresh answer"] as const)
+      : []),
   ];
+  return [...parts, ...definitionsView(text, always), trace];
 }
 
 /** What the policy said, when the heading does not say all of it. */
