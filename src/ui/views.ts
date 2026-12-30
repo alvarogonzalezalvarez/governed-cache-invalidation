@@ -301,39 +301,64 @@ function refillView(run: Run, world: World) {
   );
 }
 
-/** Every term that the panel uses, once each. Its reports are closed at first, so not in them. */
-function definitionsView(run: Run, inspections: Inspections | undefined) {
-  const terms: [term: string, definition: string][] = [];
-  if (run.outcome.kind === "plan") {
-    terms.push([
-      "Blast radius",
-      `The share of a cache that a plan would purge: the policy allows up to ${LIMIT}.`,
-    ]);
-    if (run.outcome.review.verdict.violations.some(({ rule }) => rule === "protected-tag")) {
-      terms.push([
-        "Protected",
-        "A tag that no plan may purge, because a mistake there would cost too much.",
-      ]);
-    }
-  }
-  if (inspections && currentReports(inspections).some(({ known }) => known)) {
-    terms.push(
-      ["Node", "One of the two Varnish servers behind a load balancer, each with its own copies."],
-      ["Fresh answer", "What the shop itself answers now, without any cache in between."],
-    );
-  }
-  if (steps(run, "refill").length > 0) {
-    terms.push([
-      "Refill",
+/** A term, the forms in which a text may use it, and its only definition. */
+const GLOSSARY = [
+  {
+    term: "Blast radius",
+    forms: ["blast radius"],
+    definition: `The share of a cache that a plan would purge: the policy allows up to ${LIMIT}.`,
+  },
+  {
+    term: "Protected",
+    forms: ["protected"],
+    definition: "A tag that no plan may purge, because a mistake there would cost too much.",
+  },
+  {
+    term: "Node",
+    forms: ["node", "nodes"],
+    definition: "One of the two Varnish servers behind a load balancer, each with its own copies.",
+  },
+  {
+    term: "Fresh answer",
+    forms: ["fresh answer", "fresh answers"],
+    definition: "What the shop itself answers now, without any cache in between.",
+  },
+  {
+    term: "Refill",
+    forms: ["refill", "refills", "refilled"],
+    definition:
       "The visits after a purge that make the caches store copies again, including an old one if a cache nearer the shop still holds it.",
-    ]);
-  }
-  if (terms.length === 0) return [];
+  },
+] as const;
+
+type Term = (typeof GLOSSARY)[number]["term"];
+
+/** The text of a part in view when it is drawn: every `details` starts closed. */
+function textInView(part: Node): string {
+  const children = [...part.childNodes];
+  if (children.length === 0) return part.textContent ?? "";
+  return children
+    .filter(({ nodeName }) => part.nodeName !== "DETAILS" || nodeName === "SUMMARY")
+    .map(textInView)
+    .join(" ");
+}
+
+/**
+ * The terms that the text in view uses, and those defined in any case, once each. The text may come
+ * from a model: it only chooses among the fixed definitions.
+ */
+function definitionsView(text: string, always: readonly Term[]) {
+  const words = text.replaceAll(/\s+/g, " ");
+  const defined = GLOSSARY.filter(
+    ({ term, forms }) =>
+      always.includes(term) || new RegExp(`\\b(?:${forms.join("|")})\\b`, "i").test(words),
+  );
+  if (defined.length === 0) return [];
   return [
     h(
       "dl",
       {},
-      terms.flatMap(([term, definition]) => [h("dt", {}, term), h("dd", {}, definition)]),
+      defined.flatMap(({ term, definition }) => [h("dt", {}, term), h("dd", {}, definition)]),
     ),
   ];
 }
@@ -603,8 +628,8 @@ export function panelView(run: Run, world: World, actions: Actions) {
   const inspections = inspectionsOf(run);
   const inspected = inspections ? inspectionsView(run, world, inspections) : [];
   const { outcome: answer } = run;
-  return [
-    ...(answer.kind === "plan"
+  const parts =
+    answer.kind === "plan"
       ? [
           ...verdictView(run, answer.review),
           ...inspected,
@@ -614,10 +639,17 @@ export function panelView(run: Run, world: World, actions: Actions) {
             ? [h("p", { class: "actions" }, button("Retry", actions.retry))]
             : []),
         ]
-      : [...answerView(answer), ...inspected]),
-    ...definitionsView(run, inspections),
-    traceDetails(run),
+      : [...answerView(answer), ...inspected];
+  const trace = traceDetails(run);
+  const text = [outcome(run).title, ...[...parts, trace].map(textInView)].join(" ");
+  // A plan shows its blast radius without the words, and a report may use both terms once open.
+  const always: Term[] = [
+    ...(answer.kind === "plan" ? (["Blast radius"] as const) : []),
+    ...(inspections && currentReports(inspections).some(({ known }) => known)
+      ? (["Node", "Fresh answer"] as const)
+      : []),
   ];
+  return [...parts, ...definitionsView(text, always), trace];
 }
 
 /** What the policy said, when the heading does not say all of it. */

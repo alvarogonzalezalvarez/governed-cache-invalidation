@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakePlanner } from "../../src/agent/fake-planner.ts";
 import type { Planner } from "../../src/agent/planner.ts";
 import { changeContent } from "../../src/domain/catalogue.ts";
-import type { Layers } from "../../src/domain/layers.ts";
+import { LAYER_ORDER, type LayerName, type Layers } from "../../src/domain/layers.ts";
 import { Session, type Run } from "../../src/ui/session.ts";
 import { panelView } from "../../src/ui/views.ts";
 
@@ -25,6 +25,17 @@ class FakeElement {
   }
   addEventListener(): void {}
 
+  get nodeName(): string {
+    return this.tag.toUpperCase();
+  }
+  get childNodes(): object[] {
+    return this.children.map((child) =>
+      typeof child === "string" ? { nodeName: "#text", childNodes: [], textContent: child } : child,
+    );
+  }
+  get textContent(): string {
+    return this.text;
+  }
   get text(): string {
     return this.children.map((child) => (typeof child === "string" ? child : child.text)).join("");
   }
@@ -216,8 +227,26 @@ const INSPECTED = ["Node", "Fresh answer"];
 type Decision = (session: Session) => void;
 const wait: Decision = () => undefined;
 const decline: Decision = (session) => session.decline();
-const fail: Decision = (session) => session.approve("varnish");
+const failIn =
+  (layer: LayerName): Decision =>
+  (session) =>
+    session.approve(layer);
+const fail = failIn("varnish");
 const approve: Decision = (session) => session.approve();
+
+const REFILL =
+  "The visits after a purge that make the caches store copies again, including an old one if a cache nearer the shop still holds it.";
+
+/** The panel of a run that ends in the question, after a query about the tag if there is one. */
+async function asked(question: string, tag?: string) {
+  const session = new Session({
+    plan: async (_, client) => {
+      if (tag) await client.callTool({ name: "inspect_tag", arguments: { tag } });
+      return { kind: "question", question };
+    },
+  });
+  return draw(session, await session.start("some-price"));
+}
 
 describe("the definitions", () => {
   it.each([
@@ -225,8 +254,8 @@ describe("the definitions", () => {
     ["a page whose plan waits", "old-name-108", wait, ["Blast radius", ...INSPECTED]],
     ["a plan that the visitor rejects", "old-name-108", decline, ["Blast radius", ...INSPECTED]],
     ["a plan that the policy rejects", "checkout-copy", wait, ["Blast radius", "Protected"]],
-    ["a partial failure", "old-name-108", fail, ["Blast radius", ...INSPECTED]],
-    ["a refill", "price-101", approve, ["Blast radius", "Refill"]],
+    ["a partial failure", "old-name-108", fail, ["Blast radius", ...INSPECTED, "Refill"]],
+    ["a refill", "price-101", approve, ["Blast radius", "Node", "Refill"]],
     ["a refill and a report", "rename-103", approve, ["Blast radius", ...INSPECTED, "Refill"]],
     ["no plan", "check-120", wait, INSPECTED],
     ["a question", "some-price", wait, []],
@@ -249,12 +278,63 @@ describe("the definitions", () => {
     },
   );
 
+  it("do not have the refill while a plan waits or once it is rejected", async () => {
+    for (const act of [wait, decline]) {
+      const session = new Session();
+      const run = await session.start("price-101");
+      act(session);
+      const { ofTag, text } = draw(session, run);
+      expect(ofTag("dt")).toEqual(["Blast radius"]);
+      expect(text).not.toMatch(/refill/i);
+    }
+  });
+
+  it.each(LAYER_ORDER)("have the refill when %s fails, and say the same", async (layer) => {
+    const session = new Session();
+    const run = await session.start("price-101");
+    failIn(layer)(session);
+    expect(run.status).toBe("partial-failure");
+    const { ofTag, text } = draw(session, run);
+    expect(text).toContain("no refill has run");
+    expect(ofTag("th")).toContain("Refilled");
+    expect(ofTag("dt")).toEqual(["Blast radius", "Refill"]);
+    expect(ofTag("dd").at(-1)).toBe(REFILL);
+  });
+
+  it.each([
+    ["blast radius", "Blast radius"],
+    ["protected", "Protected"],
+    ["node", "Node"],
+    ["nodes", "Node"],
+    ["fresh answer", "Fresh answer"],
+    ["fresh answers", "Fresh answer"],
+    ["refill", "Refill"],
+    ["refills", "Refill"],
+    ["refilled", "Refill"],
+  ])("follow a text that says “%s”, in any case and between line breaks", async (form, term) => {
+    const written = form.replace(" ", "\n  ");
+    for (const used of [written, written.toUpperCase()]) {
+      const { ofTag } = await asked(`Which <dd>${used}</dd>?`);
+      expect(ofTag("dt")).toEqual([term]);
+      expect(ofTag("dd")).toHaveLength(1);
+      expect(ofTag("dd")[0]).not.toContain("Which");
+    }
+  });
+
+  it("do not follow part of a word", async () => {
+    expect((await asked("Is it unprotected, or a nodeless prefill?")).ofTag("dt")).toEqual([]);
+  });
+
+  it("do not follow a term that is only inside something closed", async () => {
+    const { ofTag, find } = await asked("Which product?", "refill");
+    expect(find("trace")[0]?.text).toContain('{"tag":"refill"}');
+    expect(ofTag("dt")).toEqual([]);
+  });
+
   it("say what a refill is, and not that its copies are fresh", async () => {
     for (const request of ["price-101", "rename-103"]) {
       const { ofTag } = await panel(request);
-      expect(ofTag("dd").at(-1)).toBe(
-        "The visits after a purge that make the caches store copies again, including an old one if a cache nearer the shop still holds it.",
-      );
+      expect(ofTag("dd").at(-1)).toBe(REFILL);
     }
   });
 });
