@@ -22,7 +22,7 @@ The fake SHALL be the default planner. A live run SHALL start only when the visi
 
 ### Requirement: Text of the request
 
-In a live run the visitor SHALL be able to edit the text of the scenario, from 1 to 300 characters. The content change and the starting state SHALL stay those of the scenario. A sentence next to the text SHALL say that editing it does not change what happened in the shop. The URL that is inspected before the agent plans SHALL be that of the scenario.
+In a live run the visitor SHALL be able to edit the text of the scenario, from 1 to 300 characters. The content change and the starting state SHALL stay those of the scenario. A sentence next to the text SHALL say that the agent does not know which scenario was chosen, and that it gets only this text and what its tools show. The URL that is inspected before the agent plans SHALL be that of the scenario.
 
 #### Scenario: Text out of range
 
@@ -41,7 +41,7 @@ While the live model is chosen, the page SHALL keep every scenario, titled "1. C
 #### Scenario: Two steps
 
 - **WHEN** the visitor chooses the live model
-- **THEN** the page shows both titles, in that order, and next to the text a sentence that says that editing it does not change what happened in the shop
+- **THEN** the page shows both titles, in that order, and next to the text a sentence that says that the agent does not know what was chosen in step 1
 
 #### Scenario: Back to the fake
 
