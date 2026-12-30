@@ -7,7 +7,7 @@ import { lastReport, versionsOf } from "../../evals/command.ts";
 import { HELD_OUT } from "../../evals/held-out.ts";
 import { contradictions, ready, type Evidence, type Ready } from "../../evals/ready.ts";
 import type { Report, RunRecord } from "../../evals/report.ts";
-import { currentLimits, currentVersions, hashOf } from "../../evals/versions.ts";
+import { currentLimits, currentSettings, currentVersions, hashOf } from "../../evals/versions.ts";
 
 const EVALS = join(import.meta.dirname, "../../evals");
 const FILE = join(EVALS, "ready.json");
@@ -18,6 +18,7 @@ const evidence: Evidence = {
   last,
   versions: currentVersions(),
   limits: currentLimits(),
+  settings: currentSettings(),
   cases: versionsOf(HELD_OUT),
 };
 
@@ -60,7 +61,12 @@ const perfect: Report = {
   runs,
   baseline: [],
 };
-const claim: Ready = { report: "last", hash: hashOf(evidence.versions), limits: evidence.limits };
+const claim: Ready = {
+  report: "last",
+  hash: hashOf(evidence.versions),
+  limits: evidence.limits,
+  settings: currentSettings(),
+};
 
 const check = (changes: Partial<Report> = {}, others: Partial<Evidence> = {}) =>
   contradictions(claim, {
@@ -171,6 +177,17 @@ describe("the versions", () => {
   ])("a change of the limit %s makes the claim false", async (name, path, change) => {
     const limits = (await repositoryWith(path, () => change)).currentLimits();
     expect(check({}, { limits })).toEqual([`Limits that changed: ${name}.`]);
+  });
+
+  it.each([
+    ["thinking", { THINKING: { type: "disabled" } }],
+    ["thinking", { THINKING: { type: "adaptive", display: "omitted" } }],
+    ["toolChoice", { TOOL_CHOICE: { type: "any" } }],
+    ["strictTools", { STRICT_TOOLS: false }],
+  ])("a change of the setting %s makes the claim false: %j", async (name, change) => {
+    const path = "../../src/worker/providers/anthropic.ts";
+    const settings = (await repositoryWith(path, () => change)).currentSettings();
+    expect(check({}, { settings })).toEqual([`Settings that changed: ${name}.`]);
   });
 
   it("another reference in a held-out case needs another report", () => {

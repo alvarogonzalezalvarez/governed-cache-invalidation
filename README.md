@@ -72,7 +72,7 @@ pnpm evals:live development
 pnpm evals:live held-out # refused if nothing changed since a report that is valid
 ```
 
-[`evals/ready.json`](evals/ready.json) declares that the last held-out report allows the live model. `pnpm test` fails if that report misses a threshold, or if the model, its effort, the instructions, the tool definitions, the time limit, the number of calls, the tokens per call or a held-out case has changed since. The file does not turn the model on.
+[`evals/ready.json`](evals/ready.json) declares that the last held-out report allows the live model. `pnpm test` fails if that report misses a threshold, or if the model, its effort, the instructions, the tool definitions, the time limit, the number of calls, the tokens per call, the thinking, the tool choice, the strict tools or a held-out case has changed since. The file does not turn the model on.
 
 ## Development
 

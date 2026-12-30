@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as z from "zod";
 import { MODEL } from "../../src/protocol/live.ts";
 import { ProviderFailure, type FailureCategory } from "../../src/worker/provider-failure.ts";
 import type { Turn } from "../../src/worker/provider.ts";
@@ -136,6 +137,8 @@ describe("requests to the provider", () => {
       tool_choice: { type: "auto" },
     });
     expect(JSON.stringify(sent[0]?.body)).not.toContain("cache_control");
+    const tools = z.array(z.object({ strict: z.boolean() })).parse(sent[0]?.body["tools"]);
+    expect(tools.map(({ strict }) => strict)).toEqual(Array.from({ length: 5 }, () => true));
   });
 
   it("gives an answer back whole, and all its results in one message", async () => {

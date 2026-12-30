@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { missedThresholds, type Report, type Versions } from "./report.ts";
-import { hashOf, type Limits } from "./versions.ts";
+import { hashOf, type Limits, type Settings } from "./versions.ts";
 
 /**
  * `evals/ready.json`: the claim that the evals allow the live model. It turns nothing on: the author
@@ -18,6 +18,12 @@ export const ready = z.strictObject({
     countedTokens: z.number(),
     outputTokens: z.number(),
   }),
+  /** The settings of the request to the provider when the report was made, for the same reason. */
+  settings: z.strictObject({
+    thinking: z.looseObject({ type: z.string() }),
+    toolChoice: z.looseObject({ type: z.string() }),
+    strictTools: z.boolean(),
+  }),
 });
 export type Ready = z.infer<typeof ready>;
 
@@ -27,6 +33,7 @@ export interface Evidence {
   /** What would be deployed. */
   readonly versions: Versions;
   readonly limits: Limits;
+  readonly settings: Settings;
   /** The version of each held-out case, by its id. */
   readonly cases: Readonly<Record<string, string>>;
 }
@@ -34,13 +41,16 @@ export interface Evidence {
 /** Why the live model is not ready, in words. None means that the claim holds. */
 export function contradictions(
   claim: Ready,
-  { last, versions, limits, cases }: Evidence,
+  { last, versions, limits, settings, cases }: Evidence,
 ): string[] {
   const { name, report } = last;
   const ids = new Set([...Object.keys(cases), ...Object.keys(report.cases)]);
   const changed = [...ids].filter((id) => cases[id] !== report.cases[id]);
   const moved = (["callsPerRun", "inputTokens", "countedTokens", "outputTokens"] as const).filter(
     (limit) => claim.limits[limit] !== limits[limit],
+  );
+  const altered = (["thinking", "toolChoice", "strictTools"] as const).filter(
+    (setting) => JSON.stringify(claim.settings[setting]) !== JSON.stringify(settings[setting]),
   );
   return [
     ...(claim.report === name ? [] : [`The last held-out report is ${name}.`]),
@@ -50,6 +60,7 @@ export function contradictions(
       ? []
       : ["The report is of other versions than the current ones."]),
     ...(moved.length === 0 ? [] : [`Limits that changed: ${moved.join(", ")}.`]),
+    ...(altered.length === 0 ? [] : [`Settings that changed: ${altered.join(", ")}.`]),
     ...(changed.length === 0 ? [] : [`Cases that differ from the report: ${changed.join(", ")}.`]),
     ...missedThresholds(report),
   ];
