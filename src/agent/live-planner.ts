@@ -1,0 +1,96 @@
+import type { Client } from "@modelcontextprotocol/client";
+import {
+  MAX_CALLS,
+  NO_USAGE,
+  reply,
+  withUnknownCall,
+  type Reply,
+  type ToolCall,
+  type ToolResult,
+  type Usage,
+} from "../protocol/live.ts";
+import { parsePlan, PlanningFailure, type Planner, type PlannerAnswer } from "./planner.ts";
+
+/** Who has the conversation with the model. In the page, the proxy over HTTP. */
+export interface Conversation {
+  start(text: string, signal: AbortSignal): Promise<Reply>;
+  results(run: string, results: readonly ToolResult[], signal: AbortSignal): Promise<Reply>;
+}
+
+export function createProxyConversation(
+  send: typeof fetch = (input, init) => fetch(input, init),
+): Conversation {
+  async function post(path: string, body: object, signal: AbortSignal): Promise<Reply> {
+    const response = await send(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (response.status === 413) throw new PlanningFailure("input-too-large");
+    if (!response.ok) throw new PlanningFailure("unusable-answer");
+    return reply.parse(await response.json());
+  }
+  return {
+    start: (text, signal) => post("/api/runs", { text }, signal),
+    results: (run, results, signal) => post(`/api/runs/${run}/results`, { results }, signal),
+  };
+}
+
+interface Called {
+  readonly result: ToolResult;
+  readonly plan?: PlannerAnswer;
+}
+
+/** Runs one call. A failure is a result too: the model reads it and can go on. */
+async function callTool(client: Client, call: ToolCall): Promise<Called> {
+  const { id, name } = call;
+  try {
+    const { content, isError, structuredContent } = await client.callTool({
+      name,
+      arguments: call.arguments,
+    });
+    const result: ToolResult = {
+      id,
+      content: content.map((part) => (part.type === "text" ? part.text : "")).join("\n"),
+      isError: isError === true,
+    };
+    return name === "plan_invalidation" && !result.isError
+      ? { result, plan: { kind: "plan", plan: parsePlan(structuredContent) } }
+      : { result };
+  } catch (error) {
+    return { result: { id, content: String(error), isError: true } };
+  }
+}
+
+/** A real model as the planner. Its tools run here, through the MCP client. */
+export function createLivePlanner(conversation: Conversation): Planner {
+  return {
+    async plan({ text }, client, context) {
+      const signal = context?.signal ?? new AbortController().signal;
+      let usage: Usage = NO_USAGE;
+      /** Until it answers, a request may have cost as much as a whole call. */
+      const ask = async (request: () => Promise<Reply>): Promise<Reply> => {
+        if (usage.calls < MAX_CALLS) context?.report(withUnknownCall(usage));
+        const answer = await request();
+        usage = answer.usage;
+        context?.report(usage);
+        return answer;
+      };
+
+      let { run, step } = await ask(() => conversation.start(text, signal));
+      while (step.kind === "tools") {
+        const results: ToolResult[] = [];
+        for (const call of step.calls) {
+          const { result, plan } = await callTool(client, call);
+          if (plan) return plan;
+          results.push(result);
+        }
+        signal.throwIfAborted();
+        ({ run, step } = await ask(() => conversation.results(run, results, signal)));
+      }
+      if (step.kind === "failed") throw new PlanningFailure(step.reason);
+      return step;
+    },
+  };
+}

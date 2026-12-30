@@ -6,6 +6,12 @@ export const MODEL = "claude-haiku-5-5";
 export const MAX_TEXT = 300;
 export const MAX_CALLS = 4;
 
+/**
+ * How long a run may take without an outcome, all its calls included. The proxy enforces it. The
+ * page has the same value only to know when to stop waiting.
+ */
+export const RUN_LIMIT_MS = 30_000;
+
 /** Money is counted in whole millionths of a US dollar, never in decimals. */
 export const MAX_CALL_COST = 1800;
 

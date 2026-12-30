@@ -1,6 +1,7 @@
 import {
   MAX_CALLS,
   NO_USAGE,
+  RUN_LIMIT_MS,
   withUnknownCall,
   type Failure,
   type Step,
@@ -8,7 +9,7 @@ import {
   type Usage,
 } from "../protocol/live.ts";
 import type { Slot } from "./ledger.ts";
-import { costOf, MAX_COUNTED_TOKENS, RUN_LIMIT_MS } from "./limits.ts";
+import { costOf, MAX_COUNTED_TOKENS } from "./limits.ts";
 import type { Answer, Provider, Turn } from "./provider.ts";
 import { ENDING, endingStep } from "./tools.ts";
 

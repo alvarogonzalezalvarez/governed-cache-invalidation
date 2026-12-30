@@ -11,9 +11,6 @@ export const MAX_COUNTED_TOKENS = 7800;
 /** The most that all the calls of a UTC day may cost, in millionths of a US dollar. */
 export const DAILY_CAP = 500_000;
 
-/** How long a run may take from its first request, all its calls included. */
-export const RUN_LIMIT_MS = 30_000;
-
 /** How long the proxy keeps a run, whatever happens to it. */
 export const RETENTION_MS = 10 * 60_000;
 

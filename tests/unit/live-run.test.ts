@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_CALL_COST } from "../../src/protocol/live.ts";
-import { MAX_COUNTED_TOKENS, RUN_LIMIT_MS } from "../../src/worker/limits.ts";
+import { MAX_CALL_COST, RUN_LIMIT_MS } from "../../src/protocol/live.ts";
+import { MAX_COUNTED_TOKENS } from "../../src/worker/limits.ts";
 import { LiveRun, type State } from "../../src/worker/live-run.ts";
 import type { Answer } from "../../src/worker/provider.ts";
 import { budgetOf, inspectCall, memory, provider, resultOf, TOKENS } from "./proxy-doubles.ts";

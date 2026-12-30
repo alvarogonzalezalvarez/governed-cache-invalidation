@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FAILURES } from "../../src/protocol/live.ts";
-import { RUN_LIMIT_MS } from "../../src/worker/limits.ts";
+import { FAILURES, RUN_LIMIT_MS } from "../../src/protocol/live.ts";
 import { handle } from "../../src/worker/proxy.ts";
 import { inspectCall, post, provider, proxyOf, resultOf } from "./proxy-doubles.ts";
 
