@@ -5,6 +5,7 @@ import {
   withUnknownCall,
   type Failure,
   type Step,
+  type ToolCall,
   type ToolResult,
   type Usage,
 } from "../protocol/live.ts";
@@ -12,7 +13,7 @@ import type { Slot } from "./ledger.ts";
 import { costOf, MAX_COUNTED_TOKENS } from "./limits.ts";
 import { logFailure } from "./provider-failure.ts";
 import type { Answer, Provider, Turn } from "./provider.ts";
-import { ENDING, endingStep } from "./tools.ts";
+import { ENDING, endingStep, isResultOf } from "./tools.ts";
 
 export interface Budget {
   reserve(): Promise<string | undefined>;
@@ -23,7 +24,7 @@ export interface State {
   readonly startedAt: number;
   readonly turns: readonly Turn[];
   /** The tool calls that wait for their results. */
-  readonly pending: readonly string[];
+  readonly pending: readonly Pick<ToolCall, "id" | "name">[];
   readonly usage: Usage;
 }
 
@@ -72,12 +73,15 @@ export class LiveRun {
   async results(results: readonly ToolResult[]): Promise<Progress | undefined> {
     const state = this.#slot.get();
     if (!state) return undefined;
-    const ids = new Set(results.map(({ id }) => id));
+    const byId = new Map(results.map((result) => [result.id, result]));
     const expected =
       state.pending.length > 0 &&
-      ids.size === results.length &&
-      ids.size === state.pending.length &&
-      state.pending.every((id) => ids.has(id));
+      byId.size === results.length &&
+      byId.size === state.pending.length &&
+      state.pending.every(({ id, name }) => {
+        const result = byId.get(id);
+        return result !== undefined && isResultOf(name, result);
+      });
     if (!expected) return undefined;
     return this.#next({ ...state, turns: [...state.turns, { kind: "results", results }] });
   }
@@ -149,7 +153,7 @@ export class LiveRun {
     this.#slot.put({
       ...state,
       turns: [...state.turns, { kind: "answer", raw }],
-      pending: calls.map(({ id }) => id),
+      pending: calls.map(({ id, name }) => ({ id, name })),
     });
     return { step: { kind: "tools", calls: [...calls] }, usage: state.usage };
   }

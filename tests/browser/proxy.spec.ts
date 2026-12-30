@@ -7,8 +7,19 @@ import { reply, type Step } from "../../src/protocol/live.ts";
 const start = async (request: APIRequestContext, text: string) =>
   reply.parse(await (await request.post("/api/runs", { data: { text } })).json());
 
+/** What each tool of the scripted model returns. */
+const CONTENT: Readonly<Record<string, object>> = {
+  inspect_tag: { tag: "product:101", layers: { redis: [], varnish: [], akamai: [] } },
+  read_inspection: { inspected: false, message: "Nothing was inspected." },
+};
 const resultsOf = (step: Step) =>
-  step.kind === "tools" ? step.calls.map(({ id }) => ({ id, content: "{}", isError: false })) : [];
+  step.kind === "tools"
+    ? step.calls.map(({ id, name }) => ({
+        id,
+        content: JSON.stringify(CONTENT[name]),
+        isError: false,
+      }))
+    : [];
 
 test("20 runs at once share a budget for one call: exactly one is sent", async ({ request }) => {
   const text = `Product 101 [budget one-${randomUUID()}]`;

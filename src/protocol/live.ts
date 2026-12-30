@@ -85,7 +85,15 @@ export const startRequest = z.strictObject({
   text: z.string().refine((text) => validText(text) !== undefined),
 });
 
-const toolResult = z.strictObject({ id: z.string(), content: z.string(), isError: z.boolean() });
+/** The most characters of a tool result, and of an error. The longest real ones have 2,535 and 341. */
+export const MAX_RESULT_LENGTH = 4000;
+export const MAX_ERROR_LENGTH = 1000;
+
+const toolResult = z
+  .strictObject({ id: z.string(), content: z.string(), isError: z.boolean() })
+  .refine(
+    ({ content, isError }) => content.length <= (isError ? MAX_ERROR_LENGTH : MAX_RESULT_LENGTH),
+  );
 export type ToolResult = Readonly<z.infer<typeof toolResult>>;
 
 export const resultsRequest = z.strictObject({ results: z.array(toolResult).min(1) });

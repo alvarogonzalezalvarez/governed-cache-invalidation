@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FAILURES, RUN_LIMIT_MS } from "../../src/protocol/live.ts";
+import {
+  FAILURES,
+  MAX_ERROR_LENGTH,
+  MAX_RESULT_LENGTH,
+  RUN_LIMIT_MS,
+} from "../../src/protocol/live.ts";
 import { createAnthropic } from "../../src/worker/providers/anthropic.ts";
 import { handle } from "../../src/worker/proxy.ts";
-import { inspectCall, post, provider, proxyOf, resultOf } from "./proxy-doubles.ts";
+import { INSPECTED, inspectCall, post, provider, proxyOf, resultOf } from "./proxy-doubles.ts";
 
 const RUNS = "/api/runs";
 const RESULTS = "/api/runs/run-1/results";
@@ -58,6 +63,22 @@ describe("closed proxy", () => {
     ];
     for (const body of bodies) expect((await send(post(RESULTS, body))).status).toBe(400);
     expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    ["result", MAX_RESULT_LENGTH, false],
+    ["error", MAX_ERROR_LENGTH, true],
+  ])("takes the longest %s of a tool, and nothing longer", async (_, longest, isError) => {
+    const { send, calls } = setup();
+    await send(post(RUNS, { text: "A text" }));
+    const of = (length: number) => {
+      const content = isError ? "a".repeat(length) : INSPECTED.padEnd(length);
+      return post(RESULTS, { results: [{ id: "1", content, isError }] });
+    };
+    expect((await send(of(longest + 1))).status).toBe(400);
+    expect(calls).toHaveLength(1);
+    expect((await send(of(longest))).status).toBe(200);
+    expect(calls).toHaveLength(2);
   });
 
   it("rejects what a form of another site can send, other methods and other paths", async () => {

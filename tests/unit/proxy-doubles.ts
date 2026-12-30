@@ -36,7 +36,12 @@ export const inspectCall = (id: string): Answer => ({
   calls: [{ id, name: "inspect_tag", arguments: { tag: "product:101" } }],
   raw: [{ type: "thinking", signature: id }],
 });
-export const resultOf = (id: string) => [{ id, content: "{}", isError: false }];
+/** What `inspect_tag` returns, for the call of `inspectCall`. */
+export const INSPECTED = JSON.stringify({
+  tag: "product:101",
+  layers: { redis: ["product:101"], varnish: [], akamai: [] },
+});
+export const resultOf = (id: string) => [{ id, content: INSPECTED, isError: false }];
 
 type Next = Answer | (() => Promise<Answer>);
 
