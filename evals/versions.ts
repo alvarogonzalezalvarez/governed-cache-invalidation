@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { createCatalogue } from "../src/domain/catalogue.ts";
 import { changedBy } from "../src/domain/requests.ts";
-import { MODEL, RUN_LIMIT_MS } from "../src/protocol/live.ts";
+import { MAX_CALLS, MODEL, RUN_LIMIT_MS } from "../src/protocol/live.ts";
 import { INSTRUCTIONS } from "../src/worker/instructions.ts";
+import { MAX_COUNTED_TOKENS, MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS } from "../src/worker/limits.ts";
 import { EFFORT } from "../src/worker/providers/anthropic.ts";
 import { ENDING, MCP_TOOLS } from "../src/worker/tools.ts";
 import type { EvalCase } from "./cases.ts";
@@ -19,6 +20,16 @@ export const currentVersions = (): Versions => ({
   tools: hash([...MCP_TOOLS, ENDING]),
   timeLimit: RUN_LIMIT_MS,
 });
+
+/** The other limits that can change an answer. The reports do not have them (D8). */
+export const currentLimits = () => ({
+  callsPerRun: MAX_CALLS,
+  inputTokens: MAX_INPUT_TOKENS,
+  /** The largest count that the proxy accepts, which is what really stops a call. */
+  countedTokens: MAX_COUNTED_TOKENS,
+  outputTokens: MAX_OUTPUT_TOKENS,
+});
+export type Limits = ReturnType<typeof currentLimits>;
 
 /** One hash of them all, for `evals/ready.json` (D8 of plan-with-live-model). */
 export const hashOf = ({ model, effort, instructions, tools, timeLimit }: Versions): string =>

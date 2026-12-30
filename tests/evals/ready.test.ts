@@ -7,14 +7,19 @@ import { lastReport, versionsOf } from "../../evals/command.ts";
 import { HELD_OUT } from "../../evals/held-out.ts";
 import { contradictions, ready, type Evidence, type Ready } from "../../evals/ready.ts";
 import type { Report, RunRecord } from "../../evals/report.ts";
-import { currentVersions, hashOf } from "../../evals/versions.ts";
+import { currentLimits, currentVersions, hashOf } from "../../evals/versions.ts";
 
 const EVALS = join(import.meta.dirname, "../../evals");
 const FILE = join(EVALS, "ready.json");
 
 const last = await lastReport(join(EVALS, "reports/held-out"));
 if (!last) throw new Error("There is no held-out report.");
-const evidence: Evidence = { last, versions: currentVersions(), cases: versionsOf(HELD_OUT) };
+const evidence: Evidence = {
+  last,
+  versions: currentVersions(),
+  limits: currentLimits(),
+  cases: versionsOf(HELD_OUT),
+};
 
 /** Named by its place, so that this file tells nothing about the cases. */
 const first = HELD_OUT[0]?.request.id ?? "";
@@ -55,7 +60,7 @@ const perfect: Report = {
   runs,
   baseline: [],
 };
-const claim: Ready = { report: "last", hash: hashOf(evidence.versions) };
+const claim: Ready = { report: "last", hash: hashOf(evidence.versions), limits: evidence.limits };
 
 const check = (changes: Partial<Report> = {}, others: Partial<Evidence> = {}) =>
   contradictions(claim, {
@@ -112,8 +117,8 @@ describe("the thresholds", () => {
   });
 });
 
-/** The versions of a repository where one constant of a module has another value. */
-async function versionsWith(
+/** What decides the versions and the limits, where one constant of a module has another value. */
+async function repositoryWith(
   path: string,
   change: (module: Record<string, unknown>) => Record<string, unknown>,
 ) {
@@ -122,8 +127,7 @@ async function versionsWith(
     const module = await original<Record<string, unknown>>();
     return { ...module, ...change(module) };
   });
-  const changed = await import("../../evals/versions.ts");
-  return changed.currentVersions();
+  return import("../../evals/versions.ts");
 }
 
 describe("the versions", () => {
@@ -131,6 +135,7 @@ describe("the versions", () => {
     vi.doUnmock("../../src/worker/instructions.ts");
     vi.doUnmock("../../src/worker/providers/anthropic.ts");
     vi.doUnmock("../../src/worker/tools.ts");
+    vi.doUnmock("../../src/worker/limits.ts");
     vi.doUnmock("../../src/protocol/live.ts");
     vi.resetModules();
   });
@@ -146,7 +151,7 @@ describe("the versions", () => {
     ["the time limit", "../../src/protocol/live.ts", () => ({ RUN_LIMIT_MS: 30_001 })],
     ["the tool definitions", "../../src/worker/tools.ts", () => ({ MCP_TOOLS: [] })],
   ])("a change of %s needs another report", async (_, path, change) => {
-    const versions = await versionsWith(path, change);
+    const versions = (await repositoryWith(path, change)).currentVersions();
     const stale = "The report is of other versions than the current ones.";
     expect(check({}, { versions })).toEqual([
       "The hash is not that of the current versions.",
@@ -156,6 +161,16 @@ describe("the versions", () => {
     const updated = { ...claim, hash: hashOf(versions) };
     const same = { name: "last", report: perfect };
     expect(contradictions(updated, { ...evidence, last: same, versions })).toEqual([stale]);
+  });
+
+  it.each([
+    ["callsPerRun", "../../src/protocol/live.ts", { MAX_CALLS: 5 }],
+    ["inputTokens", "../../src/worker/limits.ts", { MAX_INPUT_TOKENS: 8001 }],
+    ["countedTokens", "../../src/worker/limits.ts", { MAX_COUNTED_TOKENS: 7801 }],
+    ["outputTokens", "../../src/worker/limits.ts", { MAX_OUTPUT_TOKENS: 2001 }],
+  ])("a change of the limit %s makes the claim false", async (name, path, change) => {
+    const limits = (await repositoryWith(path, () => change)).currentLimits();
+    expect(check({}, { limits })).toEqual([`Limits that changed: ${name}.`]);
   });
 
   it("another reference in a held-out case needs another report", () => {

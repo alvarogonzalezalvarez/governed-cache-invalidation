@@ -2,7 +2,7 @@
 
 import { MAX_CALL_COST } from "../protocol/live.ts";
 
-const MAX_INPUT_TOKENS = 8000;
+export const MAX_INPUT_TOKENS = 8000;
 export const MAX_OUTPUT_TOKENS = 2000;
 
 /** The count of the provider is an estimate, so the real input stays under its maximum. */
