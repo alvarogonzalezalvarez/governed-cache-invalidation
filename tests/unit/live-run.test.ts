@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_CALL_COST, RUN_LIMIT_MS } from "../../src/protocol/live.ts";
-import { MAX_COUNTED_TOKENS, MAX_ENDING_LENGTH } from "../../src/worker/limits.ts";
+import {
+  MAX_ARGUMENTS_LENGTH,
+  MAX_COUNTED_TOKENS,
+  MAX_ENDING_LENGTH,
+} from "../../src/worker/limits.ts";
 import { LiveRun, type State } from "../../src/worker/live-run.ts";
 import { ProviderFailure } from "../../src/worker/provider-failure.ts";
 import type { Answer } from "../../src/worker/provider.ts";
@@ -271,6 +275,27 @@ describe("end of a run", () => {
     const { run, slot } = setup(finish(kind, " All fresh. "));
     expect(await run.start("text")).toMatchObject({ step });
     expect(slot.get()).toBeUndefined();
+  });
+
+  it("passes on the longest arguments that are allowed, and no call of an answer over them", async () => {
+    const empty = JSON.stringify({ tag: "" }).length;
+    const inspecting = (length: number): Answer => ({
+      kind: "tools",
+      tokens: TOKENS,
+      raw: [],
+      calls: [
+        { id: "1", name: "read_inspection", arguments: {} },
+        { id: "2", name: "inspect_tag", arguments: { tag: "a".repeat(length - empty) } },
+      ],
+    });
+    const longest = setup(inspecting(MAX_ARGUMENTS_LENGTH));
+    expect(await longest.run.start("text")).toMatchObject({ step: { kind: "tools" } });
+    const over = setup(inspecting(MAX_ARGUMENTS_LENGTH + 1));
+    expect(await over.run.start("text")).toEqual({
+      ...failed("unusable-answer"),
+      usage: { calls: 1, ...TOKENS, cost: 400, unknown: 0 },
+    });
+    expect(over.slot.get()).toBeUndefined();
   });
 
   it("passes on the longest text that is allowed", async () => {

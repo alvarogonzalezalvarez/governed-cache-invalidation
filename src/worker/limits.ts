@@ -20,6 +20,9 @@ export const MAX_BODY_BYTES = 100_000;
 /** The most characters of a final question or reason. The longest of the reports has 366. */
 export const MAX_ENDING_LENGTH = 600;
 
+/** The most characters of the arguments of a tool call, as JSON. The longest of the reports has 399. */
+export const MAX_ARGUMENTS_LENGTH = 800;
+
 /** The list price of the model: 0.10 and 0.50 US dollars per million input and output tokens. */
 export const costOf = (input: number, output: number): number =>
   Math.ceil((input + 5 * output) / 10);

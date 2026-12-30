@@ -10,7 +10,7 @@ import {
   type Usage,
 } from "../protocol/live.ts";
 import type { Slot } from "./ledger.ts";
-import { costOf, MAX_COUNTED_TOKENS } from "./limits.ts";
+import { costOf, MAX_ARGUMENTS_LENGTH, MAX_COUNTED_TOKENS } from "./limits.ts";
 import { logFailure } from "./provider-failure.ts";
 import type { Answer, Provider, Turn } from "./provider.ts";
 import { ENDING, endingStep, isResultOf } from "./tools.ts";
@@ -153,6 +153,10 @@ export class LiveRun {
       // Together with another call, the model has not decided.
       const step = calls.length === 1 ? endingStep(ending.arguments) : undefined;
       return this.#end(state, step ?? { kind: "failed", reason: "unusable-answer" });
+    }
+    // The browser gets the arguments, so they are no place for a long text either.
+    if (calls.some((call) => JSON.stringify(call.arguments).length > MAX_ARGUMENTS_LENGTH)) {
+      return this.#end(state, { kind: "failed", reason: "unusable-answer" });
     }
     this.#slot.put({
       ...state,
