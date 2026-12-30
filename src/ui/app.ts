@@ -155,6 +155,8 @@ export function mount(root: Element): void {
       retry: act(() => session.retry(takeFailure())),
       useFake: () => {
         planner.chooseFake();
+        // The visitor may have marked another one since the run started.
+        choose(started);
         start(started);
       },
     };

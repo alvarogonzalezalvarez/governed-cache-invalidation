@@ -281,6 +281,22 @@ for (const viewport of SIZES) {
       });
     }
 
+    test("the action of a failed run marks the scenario that it runs", async ({ page }) => {
+      await ask(page, RENAME, "[text]", "The live model gave an unusable answer.");
+      const failed = page.getByRole("button", { name: RENAME });
+      const other = page.getByRole("button", { name: PRICE });
+      await other.click();
+      await expect(other).toHaveAttribute("aria-pressed", "true");
+      await useFake(page).click();
+      await expect(panel(page).locator(".plan")).toContainText("product:103");
+      await expect(failed).toHaveAttribute("aria-pressed", "true");
+      await expect(other).toHaveAttribute("aria-pressed", "false");
+      // The live model gets the same scenario too.
+      await live(page).check();
+      await expect(failed).toHaveAttribute("aria-pressed", "true");
+      await expect(request(page)).toHaveValue(RENAME);
+    });
+
     test("the page says that the live model is off", async ({ page }) => {
       await page.setExtraHTTPHeaders({ "x-test-switch": "off" });
       await ask(page, PRICE, "Product 101", "The live model is off. Nothing was purged.");
