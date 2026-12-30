@@ -2,7 +2,7 @@
 
 The author approved the proposal (G1) on 2026-12-29. The author approved the amendment (the wait, the time limit and what runs where: D12 and D13) on 2026-12-30, with its clarifications about who sets the limit, when it is fixed and the button to cancel. The second amendment of 2026-12-30 (the two steps with the live model and the reason "could not be reached": D14 and D15, tasks 2.7 and 3.4) was approved by the author on 2026-12-30, with its assumptions 16 to 24: a pending plan names its request, the proxy logs only the category of a provider error, and the held-out cases are repeated or reused only under the rules of D16. The changes that go before this one are archived, so the implementation can go on.
 
-A third amendment (the VAT change: D17, assumptions 25 to 29, tasks 4.8 and 4.9) was written on 2026-12-30 after the first development report. It is **pending approval (G1)**, and nothing of it can be implemented before.
+A third amendment (the VAT change: D17, assumptions 25 to 29, tasks 4.8 and 4.9) was approved by the author on 2026-12-30, after the first development report, with a precision about when a reference can be corrected (assumption 28).
 
 Suggested model for the implementation: Sonnet, and Opus for sections 1 and 3: the first because errors there cost money, the second because the specification cannot settle the visual result. Work on the branch `feat/plan-with-live-model`.
 
@@ -22,7 +22,7 @@ provider: the tasks marked Author are not yours. Stop at 3.5, 4.2 and 4.5.
 
 ## Session that adjusts the instructions
 
-It must be a new session, started after tasks 4.3 and 4.8 and after the author has changed four held-out cases by hand. The session that wrote the cases knows them, so it cannot do this.
+It must be a new session, started after tasks 4.3 and 4.8, after the author has run the development cases again with the same instructions, and after the author has changed four held-out cases by hand. The session that wrote the cases knows them, so it cannot do this.
 
 ```text
 Read AGENTS.md and, in openspec/changes/plan-with-live-model/, handoff.md, design.md (D7, D12, D16

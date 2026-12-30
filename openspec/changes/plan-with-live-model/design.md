@@ -167,8 +167,11 @@ Held-out cases measure something only while nobody has chosen the planner by loo
 | The model, its effort, the instructions, the tool definitions or the time limit changed, and that report did not reach the thresholds | A new report with new cases |
 | One of them changed, and the results of that report were used to decide it | A new report with new cases |
 | One of them changed for another reason, such as the retirement of the model, and that report reached the thresholds | A new report. The same cases can be used, and it says why and that they are reused |
+| An error was found in a held-out reference | A new report with new cases. The report with the error stays published, and cannot open the live model |
 
-The command checks what code can know: what changed, whether the last report reached the thresholds, and whether the cases are the same. It cannot know why the author changed something, so it asks for the reason and publishes it in the report, where anybody can judge it. New held-out cases follow the same table of groups as the first ones, and the author reviews their references before they are run.
+The command checks what code can know: what changed, whether the last report reached the thresholds, and whether the cases are the same. It cannot know why the author changed something, so it asks for the reason and publishes it in the report, where anybody can judge it. The last row is not in the command yet: when only the cases change, it refuses to run them, also if all of them are new. The author has to decide how it lets them through before that row is ever needed.
+
+New held-out cases follow the same table of groups as the first ones, and the author reviews their references before they are run.
 
 ### D17. A VAT change reaches all that shows a price
 
@@ -201,9 +204,14 @@ The last one is the new reference. It reaches exactly what changed, and no other
 - **Tests whose expected values change:** `tests/evals/scenarios.test.ts` (over-purge blocked), `tests/evals/live-cases.test.ts` (right plan that the policy rejects), `tests/unit/session.test.ts` (rejection without a refill, which counts the steps of the plan) and `tests/browser/interface.spec.ts` (the plan over the blast radius, the steps of the trace, and the state "rejected by blast radius" in the checks of scroll and contrast). A trial on that copy, without the held-out cases, found these and no others.
 - **Tests that do not change:** those that use `price:es` as a tag and not as the plan of the scenario, such as `tests/unit/policy.test.ts`. The baseline still gets the case wrong, because the text has no product number.
 
-**What does not change.** The instructions, the policy, the text of the scenario and the judge stay. The published report also stays as it is: it tells what was measured with the reference of that day. Each report has the version of every case, so the new version of `vat-change` shows that its results cannot be compared with the old ones. Read with the new reference, repetition 3 would be right, repetition 1 would still break the rule of cardinality, and the other three still ended in "too many steps". That reading decides nothing: the development cases are run again.
+**What does not change.** The instructions, the policy, the text of the scenario and the judge stay. The published report also stays as it is: it tells what was measured with the reference of that day. Each report has the version of every case, so the new version of `vat-change` shows that its results cannot be compared with the old ones. Read with the new reference, repetition 3 would be right, repetition 1 would still break the rule of cardinality, and the other three still ended in "too many steps". That reading decides nothing: the author runs the development cases again with the same instructions, before anybody adjusts them, so that the next report differs from this one only in the correction.
 
-**Is this fitting the reference to the model?** The report led to the error, but the reason is in the shop: `price-101` already says what a new price changes. The test for any other correction is the same. It has to follow from the shop, without looking at what the model answered. The held-out references may have the same error, and no session can look, so the author checks them before they are run.
+**Is this fitting the reference to the model?** The report led to the error, but the reason is in the shop: `price-101` already says what a new price changes. The author set the rule for any other correction:
+
+- A development reference is corrected only when it contradicts the behaviour of the shop itself, never because the model answers something else. This document explains it, the author approves it, and the old report stays.
+- The held-out references are fixed before their first run. If an error is found in one of them later, that report cannot open the live model, and new held-out cases are needed (D16).
+
+The held-out references may have the error of `vat-change`, and no session can look, so the author checks them before they are run.
 
 Alternative: change `price-101` instead, so that a new price only changes the price object. Rejected, because the page and the listing of a shop show the price, and the scenarios of products 103, 108 and 110 follow the same rule.
 

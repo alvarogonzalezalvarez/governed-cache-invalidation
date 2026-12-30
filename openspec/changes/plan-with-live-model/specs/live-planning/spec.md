@@ -354,12 +354,21 @@ A change in the model, its effort, the instructions, the tool definitions or the
 
 ### Requirement: Corrected references
 
-A published report SHALL keep the results that its own references gave, also when one of them is corrected later. A correction SHALL follow from what changes in the shop, and `design.md` SHALL say why the old reference was wrong.
+The reference of a development case SHALL be corrected only when it contradicts the behaviour of the shop itself, and never because the model answers something else. `design.md` SHALL explain the correction, the author SHALL approve it, and the reports published before SHALL stay as they were.
 
 #### Scenario: Corrected reference
 
 - **WHEN** the reference of a development case is corrected after a report
 - **THEN** that report stays as it was, and the next one has another version for that case
+
+### Requirement: Held-out references are fixed
+
+The references of the held-out cases SHALL be fixed before their first run. If an error is found in one of them later, the report that used it SHALL stay published, SHALL NOT open the live model, and new held-out cases SHALL be needed.
+
+#### Scenario: Error found after the first run
+
+- **WHEN** the reference of a held-out case differs from the one that the last held-out report used
+- **THEN** `pnpm verify` fails if the repository declares the live model as ready
 
 ### Requirement: Judging the live evals
 

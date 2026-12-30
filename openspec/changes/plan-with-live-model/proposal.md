@@ -20,7 +20,7 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 - **Visible cost.** Each live run shows its model, calls, tokens, cost and time.
 - **Live evals**, run by the author and never by CI: 24 cases, 5 repetitions each, plain code as the judge, a rule-based baseline to beat, and thresholds fixed here, before seeing any result.
 
-- **A VAT change that reaches all that shows a price** (third amendment, pending approval). Today it changes only the 24 price objects, while the new price of product 101 also changes its page and its listing. It will change the 24 pages and the 4 listings too, and the fake and the reference of the case will plan for all of them (D17).
+- **A VAT change that reaches all that shows a price**. Today it changes only the 24 price objects, while the new price of product 101 also changes its page and its listing. It will change the 24 pages and the 4 listings too, and the fake and the reference of the case will plan for all of them (D17).
 
 ## Capabilities
 
@@ -78,13 +78,14 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 23. A run is correct only if the policy decides the same as with its reference, with the same broken rules. The instructions ask for the smallest right plan also when the policy will block it.
 24. The author accepted the 24 references on 2026-12-30, and changes four held-out cases by hand before the first live run. The instructions are adjusted in a new session that cannot open the held-out cases or their reports.
 
-## Assumptions pending approval (G1, third amendment of 2026-12-30)
+## Assumptions approved by the author (G1, third amendment of 2026-12-30)
 
 25. A change of the VAT rate changes the 24 Spanish prices, the 24 product pages and the 4 category listings: 52 of the 55 objects. The home page, the sale banner and the checkout page do not change, because no scenario treats them as showing a price.
 26. The reference of `vat-change` and the plan of the fake become `price:es` and the four categories. The policy does not change and still blocks the plan, only for its blast radius: 94.5% of each layer, over the maximum of 25%.
 27. The text of the scenario stays: "The VAT rate changed: update every Spanish price." The agent has to work out that the pages and the listings show those prices, as it already does for product 101.
-28. A reference has to be fixed before the runs that it judges, and no longer before the first live run of all. The first development report stays as it is, with the result that the old reference gave.
+28. A development reference is corrected only when it contradicts the behaviour of the shop itself, never because the model answers something else. `design.md` explains the correction, the author approves it, and the old report stays as it is. The held-out references are fixed before their first run. If an error is found in one of them later, that report cannot open the live model, and new held-out cases are needed.
 29. The author checks that no held-out reference has the same error, before the held-out cases are run. No session reads them for that.
+30. After the correction, the author runs the development cases again with the same instructions, before anybody adjusts them.
 
 This change states no facts about the author.
 
