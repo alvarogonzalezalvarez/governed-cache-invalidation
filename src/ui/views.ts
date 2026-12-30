@@ -88,6 +88,7 @@ const FAILURES: Readonly<Record<Failure, string>> = {
   off: "The live model is off.",
   "daily-cap": "The live model has reached its daily cap.",
   "no-answer-in-time": "The live model gave no answer in time.",
+  unreachable: "The live model could not be reached.",
   declined: "The live model declined the request.",
   "too-many-steps": "The live model needed too many steps.",
   "input-too-large": "The input for the live model was too large.",
@@ -812,6 +813,7 @@ function planView(run: Run, { plan, impact }: Review, world: World, actions: Act
     return known ? LAYER_NAMES[known] : name;
   });
 
+  const [asked] = steps(run, "request");
   return [
     h(
       "p",
@@ -841,7 +843,10 @@ function planView(run: Run, { plan, impact }: Review, world: World, actions: Act
             button("Approve and purge", actions.approve),
             button("Reject", actions.decline),
           ),
-        ]
+          // The scenario and the text outside the panel can change while the plan waits. It goes
+          // below the decision, because a long text above would push the decision out of view.
+          asked && h("p", { class: "asked" }, h("strong", {}, "Request: "), `“${asked.text}”`),
+        ].filter((view) => view !== undefined)
       : []),
   ];
 }

@@ -15,11 +15,15 @@ export const RUN_LIMIT_MS = 30_000;
 /** Money is counted in whole millionths of a US dollar, never in decimals. */
 export const MAX_CALL_COST = 1800;
 
-/** Why a live run has no valid outcome. The page never gets another reason. */
+/**
+ * Why a live run has no valid outcome. The page never gets another reason. It is unreachable when
+ * there is no answer of the model, and unusable only when the model did give one.
+ */
 export const FAILURES = [
   "off",
   "daily-cap",
   "no-answer-in-time",
+  "unreachable",
   "declined",
   "too-many-steps",
   "input-too-large",

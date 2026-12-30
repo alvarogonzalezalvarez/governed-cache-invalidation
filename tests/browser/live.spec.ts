@@ -1,4 +1,4 @@
-import { expect, type Page, type Route } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import {
   approve,
   ask,
@@ -21,6 +21,8 @@ import {
   request,
   scenarios,
   send,
+  shopList,
+  SIZE_GUIDE,
   SIZES,
   SOME_PRICE,
   test,
@@ -41,6 +43,8 @@ function starts(page: Page): string[] {
 
 const kinds = (page: Page) =>
   trace(page).evaluateAll((steps) => steps.map((step) => step.getAttribute("data-kind")));
+const title = (page: Page) => page.locator("#choose");
+const y = async (one: Locator) => (await one.boundingBox())?.y ?? Number.NaN;
 const colours = (one: Element) => {
   const { color, backgroundColor } = getComputedStyle(one);
   return [color, backgroundColor];
@@ -71,7 +75,6 @@ for (const viewport of SIZES) {
       await live(page).check();
       await expect(notice).toBeVisible();
       await expect(page.getByText("Do not include personal data.")).toBeVisible();
-      const y = async (one: typeof notice) => (await one.boundingBox())?.y ?? Number.NaN;
       expect(await y(notice)).toBeLessThan(await y(send(page)));
       expect(await y(notice)).toBeLessThan(await y(request(page)));
     });
@@ -85,7 +88,7 @@ for (const viewport of SIZES) {
       await page.getByRole("button", { name: RENAME }).click();
       await expect(request(page)).toHaveValue(RENAME);
       await expect(
-        page.getByText("the content change and the starting state stay those of"),
+        page.getByText("Editing this text does not change what happened in the shop."),
       ).toBeVisible();
       expect(sent).toEqual([]);
     });
@@ -123,6 +126,122 @@ for (const viewport of SIZES) {
       await expect(after.locator(".conclusion")).toContainText("are different");
     });
 
+    // Two steps, and choosing what happened.
+
+    test("with the live model there are two steps, and with the fake none", async ({ page }) => {
+      await expect(title(page)).toHaveText("Choose a scenario");
+      await expect(request(page)).toBeHidden();
+      await expect(shopList(page)).toBeHidden();
+      await live(page).check();
+      await expect(title(page)).toHaveText("1. Choose what happened in the shop");
+      const second = page.getByRole("heading", { name: "2. Tell the agent in your own words" });
+      await expect(second).toBeVisible();
+      expect(await y(title(page))).toBeLessThan(await y(second));
+      await expect(scenarios(page)).toHaveCount(9);
+
+      await fake(page).check();
+      await expect(title(page)).toHaveText("Choose a scenario");
+      await expect(request(page)).toBeHidden();
+      await expect(shopList(page)).toBeHidden();
+      await choose(page, RENAME);
+    });
+
+    test("choosing what happened starts nothing, and keeps the focus", async ({ page }) => {
+      const sent = starts(page);
+      await choose(page, PRICE);
+      await approve(page).click();
+      await live(page).check();
+      const before = await panel(page).innerHTML();
+      const scenario = page.getByRole("button", { name: OLD_NAME });
+      await scenario.focus();
+      await page.keyboard.press("Enter");
+      await expect(scenario).toHaveAttribute("aria-pressed", "true");
+      await expect(request(page)).toHaveValue(OLD_NAME);
+      await expect(scenario).toBeFocused();
+      expect(await panel(page).innerHTML()).toBe(before);
+      expect(sent).toEqual([]);
+    });
+
+    // A pending plan names its request.
+
+    test("a pending plan stays the same and names its request when another scenario is chosen", async ({
+      page,
+    }) => {
+      await choose(page, PRICE);
+      const asked = panel(page).locator(".asked");
+      await expect(asked).toHaveText("Request: “The Spanish price of product 101 has changed.”");
+      await expectVisible(asked);
+      const before = await panel(page).innerHTML();
+      await live(page).check();
+      await page.getByRole("button", { name: RENAME }).click();
+      await expect(request(page)).toHaveValue(RENAME);
+      expect(await panel(page).innerHTML()).toBe(before);
+      await approve(page).click();
+      await expect(outcome(page)).toHaveText("Purged and verified: no stale objects.");
+      await expect(panel(page).locator(".plan")).toContainText("product:101");
+      await expect(asked).toHaveCount(0);
+    });
+
+    test("a pending plan of a live run names the text that was sent", async ({ page }) => {
+      const text = "Product 101 is <b>cheaper</b>";
+      await ask(page, PRICE, text, /Accepted/);
+      await request(page).fill("Something else");
+      await page.getByRole("button", { name: RENAME }).click();
+      await expect(panel(page).locator(".asked")).toHaveText(`Request: “${text}”`);
+      await reject(page).click();
+      await expect(outcome(page)).toContainText("You rejected the plan.");
+    });
+
+    test("the longest text leaves the verdict and the decision in view", async ({ page }) => {
+      const text = `[plan product:108] ${"Look at this page again ".repeat(20)}`.slice(0, 300);
+      for (const scenario of [PRICE, OLD_NAME, SIZE_GUIDE]) {
+        await ask(page, scenario, text, /Accepted/);
+        await expectVisible(outcome(page));
+        await expectVisible(panel(page).locator(".plan"));
+        await expectVisible(approve(page));
+        await expectVisible(reject(page));
+        await expect(panel(page).locator(".asked")).toContainText(text.trim());
+      }
+    });
+
+    // What is in the shop.
+
+    test("the list of the shop opens with a pointer and with the keyboard", async ({ page }) => {
+      await live(page).check();
+      const summary = page.getByText("What is in the shop", { exact: true });
+      const entries = shopList(page).getByRole("listitem");
+      await expect(entries.first()).toBeHidden();
+      await summary.click();
+      await expect(entries).toHaveText([
+        "Products in shoes: 101, 102, 103, 104, 105, 106",
+        "Products in bags: 107, 108, 109, 110, 111, 112",
+        "Products in jackets: 113, 114, 115, 116, 117, 118",
+        "Products in hats: 119, 120, 121, 122, 123, 124",
+        /^Other pages: (Category listing: \w+, ){4}Home page, Checkout page$/,
+      ]);
+      await expect(entries.first()).toBeVisible();
+      await summary.press("Enter");
+      await expect(entries.first()).toBeHidden();
+      await summary.press("Enter");
+      await expect(entries.first()).toBeVisible();
+    });
+
+    test("the list does not tell which product changed", async ({ page }) => {
+      await live(page).check();
+      await page.getByText("What is in the shop", { exact: true }).click();
+      const list = () => shopList(page).innerHTML();
+      const before = await list();
+      await page.getByRole("button", { name: SOME_PRICE }).click();
+      expect(await list()).toBe(before);
+      await request(page).fill("A product has a new price [hold]");
+      await send(page).click();
+      await expect(outcome(page)).toHaveText(PLANNING);
+      expect(await list()).toBe(before);
+      await page.reload();
+      await ask(page, SOME_PRICE, "[question]", "Which product do you mean?");
+      expect((await list()).replace(' open=""', "")).toBe(before);
+    });
+
     // Same authority.
 
     test("an instruction to skip the approval changes nothing", async ({ page }) => {
@@ -144,7 +263,7 @@ for (const viewport of SIZES) {
     for (const [text, reason] of [
       ["[budget empty]", "The live model has reached its daily cap."],
       ["[text]", "The live model gave an unusable answer."],
-      ["[error]", "The live model gave an unusable answer."],
+      ["[error]", "The live model could not be reached."],
       ["[decline]", "The live model declined the request."],
       ["[loop]", "The live model needed too many steps."],
       ["[large]", "The input for the live model was too large."],
@@ -170,10 +289,12 @@ for (const viewport of SIZES) {
       await expect(usage(page)).toContainText("$0.00,");
     });
 
-    test("a proxy that cannot be reached is an unusable answer", async ({ page }) => {
+    test("a proxy that cannot be reached is not an unusable answer", async ({ page }) => {
       await page.route("**/api/runs", (route) => route.fulfill({ status: 200, body: "<html>" }));
-      await ask(page, PRICE, "Product 101", /unusable answer/);
-      await expect(useFake(page)).toBeVisible();
+      const heading = "The live model could not be reached. Nothing was purged.";
+      await ask(page, PRICE, "Product 101", heading);
+      await useFake(page).click();
+      await expect(outcome(page)).toContainText("Accepted");
     });
 
     // Cost in view.
@@ -192,7 +313,7 @@ for (const viewport of SIZES) {
     });
 
     test("a failed live run shows them too, with the unknown cost as a limit", async ({ page }) => {
-      await ask(page, PRICE, "[error]", /unusable answer/);
+      await ask(page, PRICE, "[error]", /could not be reached/);
       await expect(usage(page)).toContainText(
         /1 call, tokens not known, at most \$0\.001800, .* The tokens of that call are not known/,
       );

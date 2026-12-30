@@ -192,13 +192,21 @@ button:disabled,
 .editor {
   display: grid;
   gap: 0.5rem;
-  margin-top: 0.35rem;
+  margin-top: 0.75rem;
 }
 .editor[hidden] {
   display: none;
 }
-.editor label {
-  font-weight: 650;
+.shop-list ul {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.4rem;
+}
+.shop-list summary {
+  color: var(--action);
+}
+.asked {
+  overflow-wrap: anywhere;
 }
 textarea {
   width: 100%;

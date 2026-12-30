@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { Planner } from "../../src/agent/planner.ts";
 import { createLivePlanner, createProxyConversation } from "../../src/agent/live-planner.ts";
 import { fingerprint } from "../../src/domain/layers.ts";
 import { FAILURES, MAX_CALL_COST, type Failure } from "../../src/protocol/live.ts";
 import { MAX_COUNTED_TOKENS } from "../../src/worker/limits.ts";
+import { ProviderFailure } from "../../src/worker/provider-failure.ts";
 import type { Answer } from "../../src/worker/provider.ts";
 import { Session } from "../../src/ui/session.ts";
 import { throughProxy } from "./live-doubles.ts";
@@ -118,6 +120,7 @@ describe("reasons to fail", () => {
     declined: [[{ kind: "declined", tokens: TOKENS }]],
     "too-many-steps": [["1", "2", "3", "4", "5"].map(inspectCall)],
     "input-too-large": [[inspectCall("1")], { counted: MAX_COUNTED_TOKENS + 1 }],
+    unreachable: [[() => Promise.reject(new ProviderFailure("network"))]],
     "unusable-answer": [[{ kind: "unusable", tokens: TOKENS }]],
   };
 
@@ -141,8 +144,17 @@ describe("reasons to fail", () => {
     ["a page of another server", () => Promise.resolve(new Response("<html>"))],
     ["an answer out of the protocol", () => Promise.resolve(Response.json({ step: "plan" }))],
     ["a status of error", () => Promise.resolve(new Response(null, { status: 502 }))],
-  ])("is an unusable answer after %s", async (_, send) => {
+    ["a rejection of its results", () => Promise.resolve(new Response(null, { status: 409 }))],
+  ])("is out of reach after %s", async (_, send) => {
     const planner = createLivePlanner(createProxyConversation(send));
+    const run = await new Session(undefined, { planner, limit: 30_000 }).start("price-101", "Go");
+    expect(run.outcome).toEqual({ kind: "failed", reason: "unreachable" });
+  });
+});
+
+describe("an answer that the model did give", () => {
+  it("is unusable when the session does not accept it", async () => {
+    const planner: Planner = { plan: async () => ({ kind: "question", question: " " }) };
     const run = await new Session(undefined, { planner, limit: 30_000 }).start("price-101", "Go");
     expect(run.outcome).toEqual({ kind: "failed", reason: "unusable-answer" });
   });

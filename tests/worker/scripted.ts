@@ -1,4 +1,5 @@
 import type { ToolCall } from "../../src/protocol/live.ts";
+import { ProviderFailure } from "../../src/worker/provider-failure.ts";
 import type { Answer, Provider, Turn } from "../../src/worker/provider.ts";
 
 export const TOKENS = { input: 3000, output: 200 };
@@ -44,7 +45,7 @@ export const scripted: Provider = {
       case "text":
         return { kind: "unusable", tokens: TOKENS };
       case "error":
-        throw new Error(`The provider failed for: ${text}`);
+        throw new ProviderFailure("overload");
       case "loop":
         return inspect("product:101");
       case "nothing":

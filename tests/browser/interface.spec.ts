@@ -102,6 +102,10 @@ const STATES: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   },
   question: (page) => choose(page, SOME_PRICE, /Which product/),
   "live model chosen": (page) => live(page).check(),
+  "live model chosen, with the list of the shop": async (page) => {
+    await live(page).check();
+    await page.getByText("What is in the shop", { exact: true }).click();
+  },
   "live model, without a text": async (page) => {
     await live(page).check();
     await request(page).fill(" ");

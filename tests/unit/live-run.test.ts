@@ -2,10 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_CALL_COST, RUN_LIMIT_MS } from "../../src/protocol/live.ts";
 import { MAX_COUNTED_TOKENS } from "../../src/worker/limits.ts";
 import { LiveRun, type State } from "../../src/worker/live-run.ts";
+import { ProviderFailure } from "../../src/worker/provider-failure.ts";
 import type { Answer } from "../../src/worker/provider.ts";
 import { budgetOf, inspectCall, memory, provider, resultOf, TOKENS } from "./proxy-doubles.ts";
 
+const log = vi.spyOn(console, "error");
 beforeEach(() => {
+  log.mockReset();
   vi.useFakeTimers();
 });
 afterEach(() => {
@@ -177,12 +180,31 @@ describe("budget of a run", () => {
   });
 
   it("keeps the reservation when the provider fails, because the cost is unknown", async () => {
-    const { run, ledger } = setup(() => Promise.reject(new Error("529")));
+    const { run, ledger } = setup(() => Promise.reject(new ProviderFailure("overload")));
     expect(await run.start("text")).toMatchObject({
-      ...failed("unusable-answer"),
+      ...failed("unreachable"),
       usage: { calls: 1, cost: MAX_CALL_COST, unknown: 1 },
     });
     expect(ledger.spent).toBe(MAX_CALL_COST);
+    expect(log.mock.calls).toEqual([["The live model could not be reached: overload"]]);
+  });
+
+  it("spends nothing when the provider fails while it counts", async () => {
+    const { run, double, calls, ledger } = setup(inspectCall("1"));
+    double.count = () => Promise.reject(new ProviderFailure("network"));
+    expect(await run.start("text")).toMatchObject({
+      ...failed("unreachable"),
+      usage: { calls: 0, cost: 0 },
+    });
+    expect(calls).toHaveLength(0);
+    expect(ledger.spent).toBe(0);
+    expect(log.mock.calls).toEqual([["The live model could not be reached: network"]]);
+  });
+
+  it("logs a failure that is not of the provider as its own, without its message", async () => {
+    const { run } = setup(() => Promise.reject(new Error("text of the visitor")));
+    expect(await run.start("text")).toMatchObject(failed("unreachable"));
+    expect(log.mock.calls).toEqual([["The live model could not be reached: proxy"]]);
   });
 });
 
@@ -220,6 +242,7 @@ describe("end of a run", () => {
       ...failed(reason),
       usage: { calls: 1, ...TOKENS, cost: 400, unknown: 0 },
     });
+    expect(log).not.toHaveBeenCalled();
     expect(slot.get()).toBeUndefined();
   });
 });

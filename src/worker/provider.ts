@@ -22,7 +22,10 @@ export type Answer = {
   | { readonly kind: "unusable" }
 );
 
-/** A model behind an adapter. Both methods reject when the provider fails, and never retry. */
+/**
+ * A model behind an adapter. Both methods reject with a `ProviderFailure` when there is no answer of
+ * the model, and never retry.
+ */
 export interface Provider {
   /** The input tokens of the next call. It costs nothing. */
   count(turns: readonly Turn[], signal: AbortSignal): Promise<number>;

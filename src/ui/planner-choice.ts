@@ -2,7 +2,7 @@ import { MAX_TEXT, validText } from "../protocol/live.ts";
 import { button, h } from "./dom.ts";
 
 export interface PlannerChoice {
-  readonly view: HTMLElement;
+  readonly view: readonly HTMLElement[];
   readonly isLive: () => boolean;
   /** Goes back to the simulated model. */
   readonly chooseFake: () => void;
@@ -17,8 +17,11 @@ interface Events {
   readonly send: (text: string) => void;
 }
 
-/** The simulated model by default, or the live one with the text that it gets. */
-export function plannerChoice({ changed, send }: Events): PlannerChoice {
+/**
+ * The simulated model by default, or the live one with the text that it gets. The list of the shop
+ * goes next to the text, to help the visitor to name things.
+ */
+export function plannerChoice(shop: HTMLElement, { changed, send }: Events): PlannerChoice {
   const option = (value: string, label: string) => {
     const input = h("input", { type: "radio", name: "planner", value });
     input.addEventListener("change", update);
@@ -45,13 +48,14 @@ export function plannerChoice({ changed, send }: Events): PlannerChoice {
       h("strong", {}, "Your text goes to Anthropic, which runs the model."),
       " Do not include personal data.",
     ),
-    h("label", { for: "text" }, "Text of the request"),
+    h("h2", {}, h("label", { for: "text" }, "2. Tell the agent in your own words")),
     text,
     h(
       "p",
       { id: "range", class: "hint" },
-      `From 1 to ${MAX_TEXT} characters. Only the text changes: the content change and the starting state stay those of the chosen scenario.`,
+      `Editing this text does not change what happened in the shop. From 1 to ${MAX_TEXT} characters.`,
     ),
+    shop,
     problem,
     h("p", { class: "actions" }, sender),
   );
@@ -71,14 +75,16 @@ export function plannerChoice({ changed, send }: Events): PlannerChoice {
   }
 
   return {
-    view: h(
-      "fieldset",
-      { class: "planner" },
-      h("legend", {}, "Model that plans"),
-      fake.label,
-      live.label,
+    view: [
+      h(
+        "fieldset",
+        { class: "planner" },
+        h("legend", {}, "Model that plans"),
+        fake.label,
+        live.label,
+      ),
       editor,
-    ),
+    ],
     isLive: () => live.input.checked,
     chooseFake: () => {
       fake.input.checked = true;

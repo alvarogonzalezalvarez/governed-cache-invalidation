@@ -2,6 +2,7 @@ import * as z from "zod";
 import { MODEL } from "../../protocol/live.ts";
 import { INSTRUCTIONS } from "../instructions.ts";
 import { MAX_OUTPUT_TOKENS } from "../limits.ts";
+import { ProviderFailure, type FailureCategory } from "../provider-failure.ts";
 import type { Answer, Provider, Turn } from "../provider.ts";
 import { ENDING, MCP_TOOLS } from "../tools.ts";
 
@@ -23,6 +24,24 @@ const toolUse = z.object({
   input: z.record(z.string(), z.unknown()),
 });
 const counted = z.object({ input_tokens: z.number().int().nonnegative() });
+
+/** The documented statuses. Any other one is told by its class. */
+const CATEGORIES: ReadonlyMap<number, FailureCategory> = new Map([
+  [401, "authentication"],
+  [402, "billing"],
+  [403, "authentication"],
+  [429, "rate limit"],
+  [529, "overload"],
+]);
+const categoryOf = (status: number): FailureCategory =>
+  CATEGORIES.get(status) ?? (status >= 500 ? "server error" : "rejected request");
+
+/** The body in the expected shape. Its errors are dropped, because they can quote it. */
+function readAs<T>(schema: z.ZodType<T>, body: unknown): T {
+  const { data, success } = schema.safeParse(body);
+  if (!success) throw new ProviderFailure("unreadable answer");
+  return data;
+}
 
 /** The same in every call: a change would make the thinking of the earlier ones invalid. */
 const FIXED = {
@@ -62,7 +81,7 @@ function toMessage(turn: Turn) {
 }
 
 function toAnswer(body: unknown): Answer {
-  const { stop_reason, content, usage } = message.parse(body);
+  const { stop_reason, content, usage } = readAs(message, body);
   const tokens = { input: usage.input_tokens, output: usage.output_tokens };
   switch (stop_reason) {
     case "tool_use": {
@@ -94,8 +113,8 @@ export function createAnthropic(
   send: typeof fetch = (input, init) => fetch(input, init),
 ): Provider {
   async function post(url: string, body: object, signal: AbortSignal): Promise<unknown> {
-    if (!key) throw new Error("The key of the provider is not set.");
-    const response = await send(url, {
+    if (!key) throw new ProviderFailure("authentication");
+    const { status, ok, text } = await exchange(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -106,14 +125,28 @@ export function createAnthropic(
       signal,
     });
     // The body of an error can repeat what was sent, so only its status is kept.
-    if (!response.ok) throw new Error(`The provider answered ${response.status}.`);
-    return response.json();
+    if (!ok) throw new ProviderFailure(categoryOf(status));
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new ProviderFailure("unreadable answer");
+    }
+  }
+
+  /** The connection can fail before the answer or in the middle of it. */
+  async function exchange(url: string, init: RequestInit) {
+    try {
+      const response = await send(url, init);
+      return { status: response.status, ok: response.ok, text: await response.text() };
+    } catch {
+      throw new ProviderFailure("network");
+    }
   }
 
   return {
     async count(turns, signal) {
       const body = { ...FIXED, messages: turns.map(toMessage) };
-      return counted.parse(await post(`${API}/count_tokens`, body, signal)).input_tokens;
+      return readAs(counted, await post(`${API}/count_tokens`, body, signal)).input_tokens;
     },
     async call(turns, signal) {
       const body = {

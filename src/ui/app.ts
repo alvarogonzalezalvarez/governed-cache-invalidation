@@ -7,6 +7,7 @@ import { RUN_LIMIT_MS } from "../protocol/live.ts";
 import { button, h } from "./dom.ts";
 import { plannerChoice } from "./planner-choice.ts";
 import { Session } from "./session.ts";
+import { shopList } from "./shop-list.ts";
 import { LAYER_NAMES, outcome, panelView, startView } from "./views.ts";
 
 /** The steps of every run. The inspector comes before them, only if the request names a page. */
@@ -82,6 +83,12 @@ const WHERE = {
   live: "The shop and the caches are simulated. They, the tools, the policy, the approval, the purge and the verification run in your browser. The text of the request and the results of the tools that the agent calls are sent to Anthropic, where the model runs.",
 } as const;
 
+/** A scenario is the whole request of the simulated model, and only what happened for the live one. */
+const TITLES = {
+  fake: "Choose a scenario",
+  live: "1. Choose what happened in the shop",
+} as const;
+
 export function mount(root: Element): void {
   const [first] = REQUESTS;
   if (!first) throw new Error("There are no scenarios.");
@@ -155,6 +162,7 @@ export function mount(root: Element): void {
     focusOutcome();
   };
 
+  const choosing = h("h2", { id: "choose" }, TITLES.fake);
   const waiting = h(
     "p",
     { class: "waiting" },
@@ -199,8 +207,9 @@ export function mount(root: Element): void {
       });
   };
 
-  const planner = plannerChoice({
+  const planner = plannerChoice(shopList(session.world.catalogue), {
     changed: () => {
+      choosing.textContent = planner.isLive() ? TITLES.live : TITLES.fake;
       if (planner.isLive()) choose(chosen);
       tellWhere();
     },
@@ -258,7 +267,7 @@ export function mount(root: Element): void {
         "section",
         { class: "choose", "aria-labelledby": "choose" },
         vocabularyView(catalogue),
-        h("h2", { id: "choose" }, "Choose a scenario"),
+        choosing,
         waiting,
         GROUPS.map(([group, title]) => [
           h("h3", { id: group }, title),
@@ -270,7 +279,7 @@ export function mount(root: Element): void {
               .map(({ element }) => h("li", {}, element)),
           ),
         ]).flat(),
-        planner.view,
+        ...planner.view,
         h(
           "p",
           { class: "option" },

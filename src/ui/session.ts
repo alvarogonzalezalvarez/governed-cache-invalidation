@@ -211,12 +211,13 @@ export class Session {
       },
     };
     try {
-      return ANSWER.parse(
-        await Promise.race([planner.plan(asked, client, context), outOfTime.promise]),
-      );
+      const given = await Promise.race([planner.plan(asked, client, context), outOfTime.promise]);
+      const { data } = ANSWER.safeParse(given);
+      if (!data) throw new PlanningFailure("unusable-answer");
+      return data;
     } catch (error) {
-      // Whatever a model or its proxy did wrong, the visitor gets a reason of the fixed list.
-      throw error instanceof PlanningFailure ? error : new PlanningFailure("unusable-answer");
+      // The visitor gets a reason of the fixed list. Any other error left the run without an answer.
+      throw error instanceof PlanningFailure ? error : new PlanningFailure("unreachable");
     } finally {
       open = false;
       cancel();

@@ -7,6 +7,7 @@ import {
 } from "../protocol/live.ts";
 import { MAX_BODY_LENGTH } from "./limits.ts";
 import type { Progress } from "./live-run.ts";
+import { logFailure } from "./provider-failure.ts";
 
 /** What the proxy needs of the object that holds a run. */
 export interface RunHandle {
@@ -80,7 +81,8 @@ async function route(request: Request, { isOn, create, find }: ProxyOptions): Pr
 export async function handle(request: Request, options: ProxyOptions): Promise<Response> {
   try {
     return await route(request, options);
-  } catch {
+  } catch (error) {
+    logFailure(error);
     return answer(500, { error: "failed" });
   }
 }

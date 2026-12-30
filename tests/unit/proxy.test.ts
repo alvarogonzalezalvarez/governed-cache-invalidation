@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAILURES, RUN_LIMIT_MS } from "../../src/protocol/live.ts";
+import { createAnthropic } from "../../src/worker/providers/anthropic.ts";
 import { handle } from "../../src/worker/proxy.ts";
 import { inspectCall, post, provider, proxyOf, resultOf } from "./proxy-doubles.ts";
 
@@ -88,19 +89,28 @@ describe("closed proxy", () => {
   });
 });
 
+const silence = () => vi.spyOn(console, "error").mockImplementation(() => {});
+const counts = () => Promise.resolve(Response.json({ input_tokens: 10 }));
+
 describe("nothing leaks", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("gives a reason of the fixed list when the provider fails, and nothing else", async () => {
+    silence();
     const { double } = provider(() => Promise.reject(new Error(`500: ${SECRET} sk-key`)));
     const { options } = proxyOf(double);
     const body = await (await handle(post(RUNS, { text: SECRET }), options)).text();
     expect(body).not.toContain(SECRET);
     expect(body).not.toContain("sk-key");
     const answer: unknown = JSON.parse(body);
-    expect(answer).toMatchObject({ step: { kind: "failed", reason: "unusable-answer" } });
-    expect(FAILURES).toContain("unusable-answer");
+    expect(answer).toMatchObject({ step: { kind: "failed", reason: "unreachable" } });
+    expect(FAILURES).toContain("unreachable");
   });
 
-  it("does not describe an error of its own", async () => {
+  it("does not describe an error of its own, and logs only that it is its own", async () => {
+    const log = silence();
     const { options } = proxyOf(provider().double);
     const broken = {
       ...options,
@@ -111,6 +121,7 @@ describe("nothing leaks", () => {
     const response = await handle(post(RUNS, { text: SECRET }), broken);
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: "failed" });
+    expect(log.mock.calls).toEqual([["The live model could not be reached: proxy"]]);
   });
 
   it("writes nothing in the logs: not the text, the results or the answers", async () => {
@@ -122,9 +133,53 @@ describe("nothing leaks", () => {
       await send(post(RUNS, { text: SECRET }));
       await send(post(RESULTS, { results: [{ id: "1", content: SECRET, isError: true }] }));
       await send(post(RESULTS, { results: resultOf("1"), extra: SECRET }));
-      const failing = proxyOf(provider(() => Promise.reject(new Error(SECRET))).double);
-      await handle(post(RUNS, { text: SECRET }), failing.options);
       for (const log of [...logs, ...written]) expect(log).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});
+
+describe("category of a provider error", () => {
+  const KEY = "sk-secret-key";
+  const says = `${SECRET} ${KEY}`;
+  const status = (code: number) => () =>
+    Promise.resolve(Response.json({ type: "error", error: { message: says } }, { status: code }));
+
+  it.each<[category: string, send: () => Promise<Response>]>([
+    ["authentication", status(401)],
+    ["authentication", status(403)],
+    ["billing", status(402)],
+    ["rate limit", status(429)],
+    ["overload", status(529)],
+    ["rejected request", status(400)],
+    ["rejected request", status(413)],
+    ["server error", status(500)],
+    ["server error", status(504)],
+    ["network", () => Promise.reject(new TypeError(says))],
+    ["unreadable answer", () => Promise.resolve(new Response(`<html>${says}`))],
+    ["unreadable answer", () => Promise.resolve(Response.json({ input_tokens: says }))],
+  ])("logs only %s, and the page gets the same reason", async (category, send) => {
+    const methods = ["log", "info", "warn", "debug", "trace"] as const;
+    const others = methods.map((name) => vi.spyOn(console, name).mockImplementation(() => {}));
+    const log = silence();
+    try {
+      // The error comes while the tokens are counted, and then in the call itself.
+      for (const failsAt of [1, 2]) {
+        let sent = 0;
+        const adapter = createAnthropic(KEY, () => {
+          sent += 1;
+          return sent === failsAt ? send() : counts();
+        });
+        const { options } = proxyOf(adapter);
+        const body = await (await handle(post(RUNS, { text: SECRET }), options)).text();
+        expect(JSON.parse(body)).toMatchObject({ step: { kind: "failed", reason: "unreachable" } });
+        expect(body).not.toMatch(new RegExp(`${SECRET}|${KEY}|${category}`));
+        expect(sent).toBe(failsAt);
+      }
+      const line = [`The live model could not be reached: ${category}`];
+      expect(log.mock.calls).toEqual([line, line]);
+      for (const other of others) expect(other).not.toHaveBeenCalled();
     } finally {
       vi.restoreAllMocks();
     }

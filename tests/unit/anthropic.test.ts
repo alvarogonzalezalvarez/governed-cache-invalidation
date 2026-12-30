@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MODEL } from "../../src/protocol/live.ts";
+import { ProviderFailure, type FailureCategory } from "../../src/worker/provider-failure.ts";
 import type { Turn } from "../../src/worker/provider.ts";
 import { createAnthropic } from "../../src/worker/providers/anthropic.ts";
 
@@ -88,13 +89,17 @@ describe("answers of the provider", () => {
     },
   );
 
-  it.each([400, 401, 429, 500, 529])("keeps only the status of an error %s", async (status) => {
+  it.each<[number, FailureCategory]>([
+    [400, "rejected request"],
+    [401, "authentication"],
+    [429, "rate limit"],
+    [500, "server error"],
+    [529, "overload"],
+  ])("keeps only the category of an error %s", async (status, category) => {
     const error = { type: "error", error: { type: "api_error", message: "The price of 101" } };
     const { adapter } = setup(error, { status });
-    await expect(adapter.call(TURNS, signal)).rejects.toThrow(
-      new Error(`The provider answered ${status}.`),
-    );
-    await expect(adapter.count(TURNS, signal)).rejects.toThrow(String(status));
+    await expect(adapter.call(TURNS, signal)).rejects.toEqual(new ProviderFailure(category));
+    await expect(adapter.count(TURNS, signal)).rejects.toEqual(new ProviderFailure(category));
   });
 
   it("fails without a key, and sends nothing", async () => {
@@ -103,7 +108,7 @@ describe("answers of the provider", () => {
       sent += 1;
       return Promise.resolve(new Response());
     });
-    await expect(adapter.call(TURNS, signal)).rejects.toThrow("not set");
+    await expect(adapter.call(TURNS, signal)).rejects.toThrow("authentication");
     expect(sent).toBe(0);
   });
 });

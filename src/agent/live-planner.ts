@@ -21,15 +21,20 @@ export function createProxyConversation(
   send: typeof fetch = (input, init) => fetch(input, init),
 ): Conversation {
   async function post(path: string, body: object, signal: AbortSignal): Promise<Reply> {
-    const response = await send(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal,
-    });
-    if (response.status === 413) throw new PlanningFailure("input-too-large");
-    if (!response.ok) throw new PlanningFailure("unusable-answer");
-    return reply.parse(await response.json());
+    try {
+      const response = await send(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal,
+      });
+      if (response.ok) return reply.parse(await response.json());
+      if (response.status === 413) throw new PlanningFailure("input-too-large");
+    } catch (error) {
+      if (error instanceof PlanningFailure) throw error;
+    }
+    // No connection, a status of error, or something that is not the protocol of the proxy.
+    throw new PlanningFailure("unreachable");
   }
   return {
     start: (text, signal) => post("/api/runs", { text }, signal),

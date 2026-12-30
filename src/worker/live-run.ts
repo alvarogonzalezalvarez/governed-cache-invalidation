@@ -10,6 +10,7 @@ import {
 } from "../protocol/live.ts";
 import type { Slot } from "./ledger.ts";
 import { costOf, MAX_COUNTED_TOKENS } from "./limits.ts";
+import { logFailure } from "./provider-failure.ts";
 import type { Answer, Provider, Turn } from "./provider.ts";
 import { ENDING, endingStep } from "./tools.ts";
 
@@ -127,8 +128,9 @@ export class LiveRun {
       }
       return this.#conclude(state, answer);
     } catch (error) {
-      // The error of a provider can hold the text of the visitor, so it goes no further.
-      return fail(error instanceof OutOfTime ? "no-answer-in-time" : "unusable-answer");
+      if (error instanceof OutOfTime) return fail("no-answer-in-time");
+      logFailure(error);
+      return fail("unreachable");
     }
   }
 
