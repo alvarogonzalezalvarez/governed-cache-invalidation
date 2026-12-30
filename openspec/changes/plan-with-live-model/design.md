@@ -214,6 +214,8 @@ Until now every unexpected error ended as "unusable answer", which blames the mo
 
 The reason does not say which part failed: a visitor can do nothing with it, and the details of an error could hold what was sent. The author does need it, so the proxy logs one category of a closed list, computed from the status or from the kind of failure and never from the message. An error that is not of the provider is logged as "proxy". The cost does not change: a call that was sent and has no known use stays at its maximum (D3).
 
+**A call that may not exist is not stated.** When the browser gets no answer of the proxy, it cannot know whether the model was called: the request may not have arrived, or only its answer was lost. The page then says "at most" before the number of calls, and keeps the cost as an upper limit. A call that the proxy itself reports without a known use was sent, so it is still counted (D3). A run that ends with "no answer in time" also counts it, as before.
+
 In the evals there is no proxy in between, so the reason can only come from the provider. Both reasons count as not correct, and the report gives a number for each. Without that, a bad day of the provider would look like a bad model.
 
 ### D16. When held-out cases can be used again

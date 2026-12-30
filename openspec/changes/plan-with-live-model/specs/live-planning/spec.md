@@ -323,6 +323,11 @@ Every live run SHALL show and record in its trace the model, the number of calls
 - **WHEN** a live run ends with "no answer in time" while a call has no answer
 - **THEN** that call is counted, its cost is shown at the maximum of one call as an upper limit, and the panel says that its tokens are not known
 
+#### Scenario: Request without an answer of the proxy
+
+- **WHEN** a live run fails because the proxy could not be reached, or gave no answer of its protocol, for its first request
+- **THEN** the panel says "at most 1 call", with its cost as an upper limit, and does not state that a call was made
+
 ### Requirement: Live evals
 
 A command that is not part of CI SHALL run the live planner over 24 fixed cases, 12 for
