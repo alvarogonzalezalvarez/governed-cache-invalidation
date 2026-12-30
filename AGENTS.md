@@ -1,13 +1,14 @@
 # AGENTS.md — governed-cache-invalidation
 
 ## Project
-Demo of governed cache invalidation by tags: an agent plans over MCP, a deterministic policy validates, a human approves, an idempotent executor purges three simulated layers, and verification proves the result. A static TypeScript application that runs entirely in the visitor's browser. Decisions: `docs/adr/`. Workflow conventions come from `ai-portfolio-platform`.
+Demo of governed cache invalidation by tags: an agent plans over MCP, a deterministic policy validates, a human approves, an idempotent executor purges three simulated layers, and verification proves the result. A TypeScript application that runs in the visitor's browser. Only the live model, when the visitor chooses it, needs a server: a proxy on a Cloudflare Worker. The fake planner is the default. Decisions: `docs/adr/`. Workflow conventions come from `ai-portfolio-platform`.
 
 ## Invariants
 - The agent plans and never executes. No tool that it can reach changes a cache layer; import rules in `.oxlintrc.json` enforce it and must not be relaxed.
 - Policy, execution and verification are plain deterministic code, never model judgement.
-- No real Akamai, Varnish or Redis, no authentication, no persistence and no live LLM in v1. The non-goals of the proposal are binding.
-- No LLM vendor SDK, and no live model before ADR 0002 is accepted.
+- No real Akamai, Varnish or Redis, no authentication, and no persistence beyond what the proxy needs: the spending of the day, and each run for at most 10 minutes. The non-goals of the approved proposals are binding.
+- No LLM vendor SDK. The browser reaches the model only through the proxy, under the limits of ADR 0002.
+- The live model stays off until `evals/ready.json` holds and the author turns it on. Agents never turn it on, call the provider or run the live evals.
 - Never invent or infer facts about the author. Ask instead.
 - Never change DNS or Cloudflare settings, and never read secrets.
 
@@ -44,9 +45,12 @@ Never weaken, skip or delete a test, lint rule or spec scenario to get a passing
 ## Structure
 - `src/domain/`: catalogue, layers, inspector, policy, executor, verification and trace. Plain TypeScript. The inspector only sees the answers to its requests, never the layers.
 - `src/mcp/`: MCP server with the read and plan tools: `inspect_tag`, `estimate_blast_radius`, `plan_invalidation` and `read_inspection`, which returns a finished report and never starts an inspection.
-- `src/agent/`: the planner behind an interface; it only receives an MCP client.
+- `src/agent/`: the planners behind an interface, the fake and the live one; they only receive an MCP client, and the live one also the requests to the proxy.
+- `src/protocol/`: what the page and the proxy say to each other.
+- `src/worker/`: the proxy: kill switch, budget, runs, instructions, tool definitions and the adapter of the provider. Nothing in the browser imports it.
 - `src/ui/`: the session and the approval interface. The session inspects the page that the request names before the agent plans and again after the refill, and then one stale object if something is stale and that page is not. The only caller of the executor.
-- `tests/unit/`, `tests/contract/`, `tests/evals/`, `tests/browser/`.
+- `evals/`: the cases, judge, baseline and command of the live evals, their published reports, and `ready.json`. Whoever adjusts the instructions must not open `evals/held-out.ts`, its history or `evals/reports/held-out/`.
+- `tests/unit/`, `tests/contract/`, `tests/evals/`, `tests/browser/`, `tests/http/`, and `tests/worker/`, the proxy with a scripted model.
 
 ## Commands
 pnpm pins Node.js and every dependency in `package.json`.
@@ -54,4 +58,5 @@ pnpm pins Node.js and every dependency in `package.json`.
 - Fix formatting: `pnpm format`
 - Fast checks (format, lint, types): `pnpm check`; runs before every commit
 - Validate OpenSpec specs and changes: `pnpm check:specs`
-- Full verification: `pnpm verify`
+- Full verification: `pnpm verify`; it needs no key and calls no provider
+- Live evals: `pnpm evals:live development` or `pnpm evals:live held-out`; only the author runs them, because they cost money
