@@ -69,7 +69,7 @@ A run SHALL make at most 4 model calls, counted by the proxy. Each call SHALL ha
 
 ### Requirement: Time limit of a run
 
-A live run that has no outcome 30 seconds after its text was sent SHALL end as failed with the reason "no answer in time". The limit SHALL cover the whole run and not each call. The proxy SHALL make no model call for a run after that time, and SHALL NOT wait longer for one that it has already sent. The limit is an initial value, reviewed with the latency that the evals measure.
+A live run that has no outcome 30 seconds after its text was sent SHALL end as failed with the reason "no answer in time". The limit SHALL cover the whole run and not each call. The proxy SHALL make no model call for a run after that time, and SHALL NOT wait longer for one that it has already sent.
 
 #### Scenario: No outcome in time
 
@@ -85,6 +85,15 @@ A live run that has no outcome 30 seconds after its text was sent SHALL end as f
 
 - **WHEN** tool results reach the proxy more than 30 seconds after the run started
 - **THEN** the proxy rejects them and calls no model
+
+### Requirement: Who sets the time limit
+
+The time limit that ends a run SHALL be a value of the proxy, or of the environment of the evals when they run. No request from a browser SHALL extend it. It is an initial value, reviewed with the latency of the development cases. It SHALL be fixed before the held-out cases are run, and SHALL NOT be adjusted in view of their results.
+
+#### Scenario: Request that names a limit
+
+- **WHEN** a request that starts a run or sends results includes a time limit, in its body, its query or a header
+- **THEN** the proxy does not use it: a body with that field is rejected without calling a model, and any other run still ends 30 seconds after it started
 
 ### Requirement: Waiting for the live model
 

@@ -37,6 +37,7 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 - Choosing the model or its settings from the page.
 - A model as judge of another model.
 - Live calls in CI.
+- A button to cancel a live run that waits.
 - Any limit per visitor. See the risks in `design.md`.
 - A change in the policy, the executor or the approval.
 
@@ -51,13 +52,16 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 
 7. An answer that no purge is needed is verified against the catalogue, after the agent has finished and without telling it the result. Added on 2026-12-29, after the review of `inspect-before-planning`.
 
-## Assumptions waiting for approval (amendment of 2026-12-30)
+## Assumptions approved by the author (G1, amendment of 2026-12-30)
 
-8. A live run ends 30 seconds after its text was sent, counting all its calls. The proxy applies the same limit. It is an initial value: the author reviews it with the times of the development cases, before the held-out cases are run.
+8. A live run ends 30 seconds after its text was sent, counting all its calls. The proxy enforces it, and no request from a browser can extend it. It is an initial value: the author reviews it with the times of the development cases. It is fixed before the held-out cases are run, and is not adjusted afterwards in view of their results.
 9. The evals do not cut a run at that limit, because the review needs its real time. They wait up to 120 seconds, and count a run over the limit as not correct.
 10. Not only the text goes to Anthropic: the results of the tools go too. They only hold synthetic data of the shop. The page says both. This completes assumption 5.
 11. While the model plans, the panel shows the inspection of the current run, because the current specs ask for it in every run that has one.
 12. "Changes nothing" is about the page, the run and the caches. In the proxy, the reservation of a call without an answer stays spent, as the daily cap already requires.
+13. A call without an answer is shown at the maximum cost of one call, as an upper limit, and its tokens as not known.
+14. While a live run waits, every control that starts a run is disabled, not only the scenarios. The disabled look keeps a contrast of 4.5:1 and does not depend on colour alone.
+15. There is no button to cancel the wait. It is reconsidered only if the limit goes above 30 seconds.
 
 This change states no facts about the author.
 

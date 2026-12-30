@@ -6,7 +6,7 @@ Each task names the check that proves it is done. Tasks marked **Author** need t
 
 - [ ] 1.1 Add the Worker, its two Durable Objects, the KV binding and the test configuration (D1, D5, D6). Check: `pnpm test:browser` passes with the page unchanged, `/api/*` answers with the headers of D6, and the production configuration has no scripted adapter.
 - [ ] 1.2 Budget (D3). Check: tests for 20 concurrent reservations with room for one, an unknown cost, a replaced reservation and a change of UTC day.
-- [ ] 1.3 Runs: 4 calls, results accepted once, deletion after 10 minutes. Check: a test per scenario of "Limits per run" and "Forgotten run", and for "Results after the limit" and a call that is given only the time left (D12), with a simulated clock.
+- [ ] 1.3 Runs: 4 calls, results accepted once, deletion after 10 minutes. Check: a test per scenario of "Limits per run" and "Forgotten run", and for "Results after the limit", "Request that names a limit" and a call that is given only the time left (D12), with a simulated clock. The test of the limit tries it in the body, the query and the headers, when starting a run and when sending results.
 - [ ] 1.4 Closed requests, fixed list of reasons and kill switch (D4). Check: a test per scenario of "Closed proxy" and "Kill switch", and a test that finds no request text in the logs.
 
 ## 2. Live planner
@@ -29,9 +29,9 @@ Each task names the check that proves it is done. Tasks marked **Author** need t
 
 - [ ] 4.1 Write the 24 cases with their references, the judge and the baseline (D7). Check: unit tests of the judge with one right and one wrong answer of each kind, and the baseline runs over the 24 cases.
 - [ ] 4.2 **Author:** review the 24 references. Check: the author accepts them before any live run.
-- [ ] 4.3 Runner with spending stop and report. It measures each run up to 120 seconds and marks those over the time limit (D12). Check: tests with the scripted adapter for the stop, a failed call, a slow run that keeps its real time and is not correct, and a second held-out report that does not replace the first.
+- [ ] 4.3 Runner with spending stop and report. It calls the adapter directly, measures each run up to 120 seconds and marks those over the time limit of the proxy (D12). Check: tests with the scripted adapter for the stop, a failed call, a slow run that keeps its real time and is not correct, and a second held-out report that does not replace the first.
 - [ ] 4.4 **Author:** run the development cases. The implementer adjusts the instructions with the reports, and counts and reports how many runs end in "too many steps". Check: a report is committed for each run, with that count.
-- [ ] 4.5 **Author:** review the limit of 30 seconds with the times of the last development report: median, 95th percentile, maximum and runs over the limit. The implementer proposes to keep it or a new value, with a margin for the browser and the proxy. Check: `design.md` records the figures and the value that the author accepts, before 4.6. If it changes, the specs, the code and the tests use the new one.
+- [ ] 4.5 **Author:** review the limit of 30 seconds with the times of the last development report: median, 95th percentile, maximum and runs over the limit. The implementer proposes to keep it or a new value, with a margin for the browser and the proxy. Check: `design.md` records the figures and the value that the author accepts, before 4.6. If it changes, the specs, the code and the tests use the new one. If it goes above 30 seconds, the author also reconsiders a button to cancel the wait, which is out of scope until then. The value is fixed from here on, and is not adjusted in view of the held-out results.
 - [ ] 4.6 **Author:** run the held-out cases once with the final instructions. Check: the report is committed, whatever its result.
 - [ ] 4.7 Test that `evals/ready.json`, when it exists, matches the deployed instructions and a passing report (D8). Check: the test fails when one character of the instructions changes.
 
