@@ -170,6 +170,18 @@ describe("reasons to fail", () => {
     });
   });
 
+  it("keeps what a run has used when the live model is turned off in the middle", async () => {
+    const { options } = proxyOf(provider(inspectCall("1")).double);
+    let asked = 0;
+    const isOn = () => Promise.resolve((asked += 1) === 1);
+    const planner = createLivePlanner(throughProxy({ ...options, isOn }));
+    const run = await new Session(undefined, { planner, limit: 30_000 }).start("price-101", "Go");
+    expect(run.outcome).toEqual({ kind: "failed", reason: "off" });
+    expect(run.trace.find(({ kind }) => kind === "model")).toMatchObject({
+      usage: { calls: 1, ...TOKENS, cost: 400, unknown: 0 },
+    });
+  });
+
   it("counts a call that the proxy made and the provider did not answer", async () => {
     const { session } = setup([() => Promise.reject(new ProviderFailure("network"))]);
     const run = await session.start("price-101", "Go");

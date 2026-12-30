@@ -80,7 +80,9 @@ export function createLivePlanner(conversation: Conversation): Planner {
         if (canCall) context?.report(withUnknownCall(usage));
         try {
           const answer = await request();
-          usage = answer.usage;
+          // Turned off, the proxy does not look at the run: it made no call, and the earlier ones count.
+          const isOff = answer.step.kind === "failed" && answer.step.reason === "off";
+          if (!isOff) usage = answer.usage;
           context?.report(usage);
           return answer;
         } catch (error) {
