@@ -101,6 +101,7 @@ The choice goes below the scenarios, or is very small. The first scenario has to
 | Wait for the model (D12) | The outcome: the title and its explanation. The inspection of the run follows, if there is one |
 | Text that says why the scenarios are disabled | Outside the panel, with the scenarios |
 | What runs in the browser and what is sent to Anthropic (D13) | In place of the current sentence of the header |
+| Request of a pending plan (D14) | Right below the controls to approve and to reject. Above the plan, a text of 300 characters pushes them out of view on a phone |
 | Reason of a failed live run, and the action that runs the fake | The outcome: the title and its explanation |
 | Answer contradicted by the verification, with the stale objects | The outcome: the explanation of a run without a plan |
 | Model, calls, tokens, cost and time, or "no model" for the fake | One line after the definitions and right before the trace |
