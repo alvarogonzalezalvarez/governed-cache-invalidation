@@ -88,7 +88,7 @@ pnpm verify
 
 ## Deployment
 
-The author deploys, and creates the DNS record by hand. Before the first deployment with the proxy, the author also creates the KV namespace of the kill switch, adds its `id` to `wrangler.jsonc`, stores the key of the provider as the secret `ANTHROPIC_API_KEY`, and sets a monthly spending limit of 10 US dollars at Anthropic. The live model is off until the switch says otherwise.
+The author deploys, and creates the DNS record by hand:
 
 ```sh
 pnpm build
@@ -96,6 +96,17 @@ pnpm wrangler deploy
 # Attach cache-lab.alvarogonzalezalvarez.com in the Cloudflare dashboard, then:
 CONTRACT_BASE_URL=https://cache-lab.alvarogonzalezalvarez.com pnpm test:http
 ```
+
+The first deployment with the proxy has more steps:
+
+1. Create the KV namespace with `pnpm wrangler kv namespace create LIVE_SETTINGS`, add its `id`, which is not a secret, to `wrangler.jsonc`, and set a monthly spending limit of 10 US dollars at Anthropic.
+2. Deploy as above, and check that the demo works with the live model off.
+3. Only then store the key of the provider with `pnpm wrangler secret put ANTHROPIC_API_KEY`. It asks for the value and takes effect at once, without another deployment. Check it with `pnpm wrangler secret list`, which shows the names and not the values. Never write the key in the command, in a file or in the chat of an agent.
+4. Turn the live model on with the [kill switch](#kill-switch).
+
+The key goes after the deployment so that the first check runs without a key that could spend.
+
+The proxy uses its own key, different from the one of the evals. To rotate it, create a new key, run `secret put` again, check that the live model answers, and revoke the old one.
 
 ## License
 

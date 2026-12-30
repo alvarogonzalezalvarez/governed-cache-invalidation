@@ -21,6 +21,6 @@
     ],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget", "Run"] }],
-  // The kill switch. The author creates the namespace and adds its `id` here before deploying.
-  "kv_namespaces": [{ "binding": "LIVE_SETTINGS" }],
+  // The kill switch. The author created the namespace; its `id` is not a secret.
+  "kv_namespaces": [{ "binding": "LIVE_SETTINGS", "id": "ed36e58e914e4da686dd4b269301d71f" }],
 }
