@@ -35,10 +35,15 @@ export class Ledger {
     return this.#today().spent;
   }
 
+  /** Whether one more call fits now. It takes nothing, so only `reserve` can allow a call. */
+  hasRoom(): boolean {
+    return this.#today().spent + MAX_CALL_COST <= this.#cap;
+  }
+
   /** Takes the maximum cost of a call. Answers its reservation, or nothing if it does not fit. */
   reserve(): string | undefined {
+    if (!this.hasRoom()) return undefined;
     const day = this.#today();
-    if (day.spent + MAX_CALL_COST > this.#cap) return undefined;
     const id = crypto.randomUUID();
     this.#slot.put({
       ...day,

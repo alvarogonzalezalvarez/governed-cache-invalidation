@@ -16,6 +16,8 @@ import type { Answer, Provider, Turn } from "./provider.ts";
 import { ENDING, endingStep, isResultOf } from "./tools.ts";
 
 export interface Budget {
+  /** Whether one more call fits now. It reserves nothing. */
+  hasRoom(): Promise<boolean>;
   reserve(): Promise<string | undefined>;
   settle(id: string, cost: number): Promise<void>;
 }
@@ -96,6 +98,8 @@ export class LiveRun {
     try {
       if (this.#left(state) <= 0) return fail("no-answer-in-time");
       if (state.usage.calls >= MAX_CALLS) return fail("too-many-steps");
+      // Counting sends the text too, so a run that cannot go on is refused before it.
+      if (!(await this.#budget.hasRoom())) return fail("daily-cap");
       const counted = await this.#within(state, (signal) =>
         this.#provider.count(state.turns, signal),
       );

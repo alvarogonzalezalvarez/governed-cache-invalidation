@@ -58,7 +58,11 @@ function converse(provider: Provider): Conversation {
   const run = new LiveRun({
     slot: memory<State>(),
     provider,
-    budget: { reserve: () => Promise.resolve("eval"), settle: () => Promise.resolve() },
+    budget: {
+      hasRoom: () => Promise.resolve(true),
+      reserve: () => Promise.resolve("eval"),
+      settle: () => Promise.resolve(),
+    },
     limit: WAIT_MS,
   });
   return {

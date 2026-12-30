@@ -40,6 +40,10 @@ export class BudgetObject extends DurableObject<Env, { day: Day }> {
   }
 
   // Asynchronous for its callers only: nothing here waits, so no other call can come in between.
+  hasRoom(): Promise<boolean> {
+    return Promise.resolve(this.#ledger.hasRoom());
+  }
+
   reserve(): Promise<string | undefined> {
     return Promise.resolve(this.#ledger.reserve());
   }

@@ -22,6 +22,7 @@ export function memory<T>(): Slot<T> {
 export function budgetOf(cap?: number) {
   const ledger = new Ledger(memory<Day>(), Date.now, cap);
   const budget: Budget = {
+    hasRoom: () => Promise.resolve(ledger.hasRoom()),
     reserve: () => Promise.resolve(ledger.reserve()),
     settle: (id, cost) => Promise.resolve(ledger.settle(id, cost)),
   };

@@ -193,6 +193,35 @@ describe("budget of a run", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("sends nothing to the provider once the cap is reached, not even to count", async () => {
+    const { double, calls } = provider(inspectCall("1"));
+    const count = vi.spyOn(double, "count");
+    const { ledger, budget } = budgetOf(MAX_CALL_COST);
+    const run = new LiveRun({ slot: memory<State>(), provider: double, budget });
+    await run.start("text");
+    expect([count.mock.calls.length, calls.length]).toEqual([1, 1]);
+    // Another run takes what was left, so neither these results nor a new text can go on.
+    ledger.reserve();
+    ledger.reserve();
+    expect(ledger.hasRoom()).toBe(false);
+    expect(await run.results(resultOf("1"))).toMatchObject(failed("daily-cap"));
+    const next = new LiveRun({ slot: memory<State>(), provider: double, budget });
+    expect(await next.start("text")).toMatchObject({ ...failed("daily-cap"), usage: { calls: 0 } });
+    expect([count.mock.calls.length, calls.length]).toEqual([1, 1]);
+  });
+
+  it("does not call the model when another run takes the money while it counts", async () => {
+    const { double, calls } = provider(inspectCall("1"));
+    const { ledger, budget } = budgetOf(MAX_CALL_COST);
+    double.count = () => {
+      ledger.reserve();
+      return Promise.resolve(3000);
+    };
+    const run = new LiveRun({ slot: memory<State>(), provider: double, budget });
+    expect(await run.start("text")).toMatchObject(failed("daily-cap"));
+    expect(calls).toHaveLength(0);
+  });
+
   it("sends one of 20 calls that arrive at once when only one fits", async () => {
     const { double, calls } = provider(...Array.from({ length: 20 }, () => inspectCall("1")));
     const { budget } = budgetOf(MAX_CALL_COST);
