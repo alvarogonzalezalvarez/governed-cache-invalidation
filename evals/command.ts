@@ -30,11 +30,20 @@ export interface EvalOptions extends Pick<
   readonly versions?: Versions;
 }
 
-async function lastReport(folder: string): Promise<Report | undefined> {
+/** The newest report of a folder and its name, without the extension. */
+export async function lastReport(
+  folder: string,
+): Promise<{ name: string; report: Report } | undefined> {
   const names = (await readdir(folder)).filter((name) => name.endsWith(".json")).toSorted();
   const last = names.at(-1);
-  return last ? report.parse(JSON.parse(await readFile(join(folder, last), "utf8"))) : undefined;
+  if (!last) return undefined;
+  const data: unknown = JSON.parse(await readFile(join(folder, last), "utf8"));
+  return { name: last.replace(/\.json$/, ""), report: report.parse(data) };
 }
+
+/** The version of each case, by its id. */
+export const versionsOf = (cases: readonly EvalCase[]): Record<string, string> =>
+  Object.fromEntries(cases.map((one) => [one.request.id, versionOf(one)]));
 
 /** A free request, so that a wrong key or an outage does not become a report of 60 failures. */
 async function expectReachable(provider: Provider): Promise<void> {
@@ -51,10 +60,10 @@ export async function evaluate(options: EvalOptions): Promise<string> {
   const { set, cases, provider, reports, print, reason, versions = currentVersions() } = options;
   const folder = join(reports, set);
   await mkdir(folder, { recursive: true });
-  const ids = Object.fromEntries(cases.map((one) => [one.request.id, versionOf(one)]));
+  const ids = versionsOf(cases);
   const permission =
     set === "held-out"
-      ? mayRunHeldOut(await lastReport(folder), { versions, cases: ids, reason })
+      ? mayRunHeldOut((await lastReport(folder))?.report, { versions, cases: ids, reason })
       : { allowed: true as const };
   if (!permission.allowed) throw new Refused(permission.why);
   await expectReachable(provider);
