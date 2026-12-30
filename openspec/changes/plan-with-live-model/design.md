@@ -75,6 +75,15 @@ The author reviewed the 24 references on 2026-12-30, and changes four held-out c
 
 The instructions are tuned only on the development cases, in a new session. The implementer wrote the first version of the held-out cases, so the session that tunes cannot be that one. The held-out cases are in `evals/held-out.ts` and their reports in `evals/reports/held-out/`, and neither the tests nor the documents tell what they hold.
 
+**The instructions change one thing at a time.** In the two development reports of 2026-12-30, which use the same instructions, only `vat-change` fails. The first adjustment tells the planner what each kind of object shows, that a purge does not touch other objects with the same content, and to think of every kind of object that shows the change. Two more rules were written with it (commit `a0c3465`) and taken out before any report measured them:
+
+| Rule left out | Failure that it was for |
+|---|---|
+| When every product of a category changed, use the tag of the category and not one for each product | Repetition 1 of the first report reached the right objects with 25 tags |
+| The turn that ends the run counts among the 4, and do not estimate one combination of tags after another | Three runs of the first report ended in "too many steps" |
+
+With the three together, a report could not tell which one worked. Neither failure appears in the second report, where the five runs purge only `price:es`, so the missing facts come first. Each rule is added, on its own, only if a later development report shows that it is needed.
+
 ### D8. Ready means proven
 
 `evals/ready.json` names the passing report and the hash of the model id, effort, instructions, tool definitions and time limit. A test recomputes the hash and the thresholds from that report. The file does not turn anything on: the author does that with the kill switch.
