@@ -69,10 +69,10 @@ It follows `inspect-before-planning`, `inspect-after-refill`, `inspect-stale-obj
 16. With the live model, choosing a scenario starts no run and leaves the panel as it is, also when a plan waits for a decision. Only sending the text starts a run and discards the previous one. This changes two current requirements of `demo-interface`, which assumed that choosing always starts a run.
 17. "What is in the shop" gives names only: products by category, category listings, home page and checkout page. It leaves out prices, because the price of a product that changed would reveal it, and the sale banner, because it is not a page.
 18. "The live model could not be reached" also covers an error of the provider, such as an overload or a rejected key, because the model gave no answer. The page does not tell these causes apart. The proxy logs only a category of a closed list, never the message of the provider, a text or the key.
-19. The thresholds do not change: a run that could not reach the model counts as not correct, also in the held-out cases. These can be run again only if some run could not reach the model, complete and with the same model, instructions and time limit. Every report is published.
+19. The thresholds do not change: a run that could not reach the model counts as not correct, also in the held-out cases. Without a change, these can be run again only if some run could not reach the model, and then complete. Every report is published.
 20. While a plan waits for a decision, the panel shows the text of the request that it answers.
-
-Two details of the implementer fill what the approval leaves open, and the author can still change them: the last held-out report is the one that decides, and a pending plan names its request with both planners.
+21. The last held-out report is the one that decides. A pending plan names its request with both planners.
+22. A change in the model, the instructions, the tool definitions or the time limit always needs a new held-out report. It needs new held-out cases if the last report did not reach the thresholds, or if its results were used to decide the change. If it reached them and the change has another reason, the same cases can be reused, and the new report gives the reason and says so.
 
 This change states no facts about the author.
 

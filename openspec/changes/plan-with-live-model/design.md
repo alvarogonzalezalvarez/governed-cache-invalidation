@@ -75,7 +75,7 @@ The author writes or reviews the 24 references before the first live run. The in
 
 ### D8. Ready means proven
 
-`evals/ready.json` names the passing report and the hash of the model id, instructions and tool definitions. A test recomputes the hash and the thresholds from that report. The file does not turn anything on: the author does that with the kill switch.
+`evals/ready.json` names the passing report and the hash of the model id, instructions, tool definitions and time limit. A test recomputes the hash and the thresholds from that report. The file does not turn anything on: the author does that with the kill switch.
 
 ### D9. Verifying "no purge needed"
 
@@ -154,13 +154,27 @@ The reason does not say which part failed: a visitor can do nothing with it, and
 
 In the evals there is no proxy in between, so the reason can only come from the provider. Both reasons count as not correct, and the report gives a number for each. Without that, a bad day of the provider would look like a bad model.
 
+### D16. When held-out cases can be used again
+
+Held-out cases measure something only while nobody has chosen the planner by looking at their results.
+
+| Since the last held-out report | What is needed |
+|---|---|
+| Nothing changed, and some run could not reach the model | The same cases can be run again, complete |
+| Nothing changed, and every run reached the model | No repetition |
+| The model, the instructions, the tool definitions or the time limit changed, and that report did not reach the thresholds | A new report with new cases |
+| One of them changed, and the results of that report were used to decide it | A new report with new cases |
+| One of them changed for another reason, such as the retirement of the model, and that report reached the thresholds | A new report. The same cases can be used, and it says why and that they are reused |
+
+The command checks what code can know: what changed, whether the last report reached the thresholds, and whether the cases are the same. It cannot know why the author changed something, so it asks for the reason and publishes it in the report, where anybody can judge it. New held-out cases follow the same table of groups as the first ones, and the author reviews their references before they are run.
+
 ## Risks / Trade-offs
 
 - **A limit of 30 seconds may cut good answers.** → The run fails with its reason and offers the fake. The review with measured times corrects the value.
 
 - **One visitor can spend the budget of the day.** → The loss is at most 0.50 US dollars and the fake still works. [Cloudflare advises against limiting by IP](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), and accounts are out of scope. Revisit if it happens.
 - **An outage of the provider during the held-out cases lowers their result.** → The report shows those runs apart, and they still count as not correct: leaving them out would be choosing which runs count after seeing them. The whole set can be run again, unchanged, only when that happened. The last report decides, so that a repetition is not a way to keep the best of several.
-- **The model may not reach the thresholds.** → The change still ships, with the live model off and the report published. The author then decides on other instructions or another model, with a new held-out set, because the old one can only be repeated unchanged.
+- **The model may not reach the thresholds.** → The change still ships, with the live model off and the report published. The author then decides on other instructions or another model, with a new held-out set (D16).
 - **Published cases can end up in training data.** → Accepted for a demo of this size.
 - **The proxy is the first backend of the project.** → The page and the fake work without it. Rolling back is deploying the previous version.
 
