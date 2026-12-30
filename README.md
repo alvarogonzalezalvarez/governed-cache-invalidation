@@ -8,7 +8,7 @@ When an approved purge completes and the caches refill, the same code inspects t
 
 **Live demo:** <https://cache-lab.alvarogonzalezalvarez.com>
 
-> **Status:** the demo is live with a fake planner that uses no model. The live model is built and has passed its evals, but it is off until the author turns it on. The behaviour is specified in [`openspec/specs/`](openspec/specs/). Approved proposals are in [`openspec/changes/`](openspec/changes/), and in its [archive](openspec/changes/archive/) once they are finished.
+> **Status:** the demo is live with two planners: the fake one, which is the default and uses no model, and the live model, which passed its evals and which the author can turn off at any time. The behaviour is specified in [`openspec/specs/`](openspec/specs/). Approved proposals are in [`openspec/changes/`](openspec/changes/), and in its [archive](openspec/changes/archive/) once they are finished.
 
 The shop and its caches are simulated, with synthetic data, and run in the browser, as do the MCP server, the policy and the executor. Only a run with the live model uses a server. Decisions are recorded in `docs/adr/`, and the rules for coding agents in [`AGENTS.md`](AGENTS.md).
 
