@@ -84,6 +84,20 @@ The instructions are tuned only on the development cases, in a new session. The 
 
 With the three together, a report could not tell which one worked. Neither failure appears in the second report, where the five runs purge only `price:es`, so the missing facts come first. Each rule is added, on its own, only if a later development report shows that it is needed.
 
+**The effort: a rule fixed before any run with "low".** The author fixed it on 2026-12-30. "low" replaces "medium" only if both of these are true. Otherwise "medium" stays.
+
+1. It is correct in the 120 runs of two development reports.
+2. It lowers the median time or the cost by at least 20% against the two "medium" reports with the same instructions.
+
+Those two reports are `2026-12-30T155824.726Z` and `2026-12-30T160700.574Z`, with 120 of 120 runs correct. Each figure is taken over the 120 runs together, and one of the two is enough:
+
+| Figure | "medium" | "low" needs at most |
+|---|---|---|
+| Median time of a run | 4.34 s | 3.47 s |
+| Cost of the 120 runs | $0.09995 | $0.07996 |
+
+Only the effort changes between the two pairs of reports: the instructions, the tool definitions, the model, the time limit and the cases stay the same. The time limit of task 4.5 is reviewed afterwards, because it depends on the effort that stays.
+
 ### D8. Ready means proven
 
 `evals/ready.json` names the passing report and the hash of the model id, effort, instructions, tool definitions and time limit. A test recomputes the hash and the thresholds from that report. The file does not turn anything on: the author does that with the kill switch.
