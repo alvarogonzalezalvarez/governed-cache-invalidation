@@ -76,11 +76,18 @@ export function createLivePlanner(conversation: Conversation): Planner {
       let usage: Usage = NO_USAGE;
       /** Until it answers, a request may have cost as much as a whole call. */
       const ask = async (request: () => Promise<Reply>): Promise<Reply> => {
-        if (usage.calls < MAX_CALLS) context?.report(withUnknownCall(usage));
-        const answer = await request();
-        usage = answer.usage;
-        context?.report(usage);
-        return answer;
+        const canCall = usage.calls < MAX_CALLS;
+        if (canCall) context?.report(withUnknownCall(usage));
+        try {
+          const answer = await request();
+          usage = answer.usage;
+          context?.report(usage);
+          return answer;
+        } catch (error) {
+          // Without an answer of the proxy, nobody knows whether it called the model.
+          if (canCall) context?.report(withUnknownCall(usage), true);
+          throw error;
+        }
       };
 
       let { run, step } = await ask(() => conversation.start(text, signal));

@@ -202,7 +202,7 @@ export class Session {
     const started = clock.now();
     const controller = new AbortController();
     let open = true;
-    let usage: Usage = NO_USAGE;
+    let used: { readonly usage: Usage; readonly callsAtMost?: true } = { usage: NO_USAGE };
     const outOfTime = Promise.withResolvers<never>();
     const cancel = clock.after(limit, () => {
       outOfTime.reject(new PlanningFailure("no-answer-in-time"));
@@ -213,8 +213,8 @@ export class Session {
     });
     const context = {
       signal: controller.signal,
-      report: (used: Usage): void => {
-        if (open) usage = used;
+      report: (usage: Usage, lastMayNotExist = false): void => {
+        if (open) used = { usage, ...(lastMayNotExist && { callsAtMost: true }) };
       },
     };
     try {
@@ -229,7 +229,7 @@ export class Session {
       open = false;
       cancel();
       const seconds = (clock.now() - started) / 1000;
-      run.trace.push({ kind: "model", model: MODEL, usage, seconds });
+      run.trace.push({ kind: "model", model: MODEL, ...used, seconds });
       controller.abort();
       await client.close();
     }

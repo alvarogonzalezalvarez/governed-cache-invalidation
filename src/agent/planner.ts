@@ -22,8 +22,11 @@ export type PlannerAnswer = { readonly kind: "plan"; readonly plan: ProposedPlan
 export interface PlanningContext {
   /** Aborted when nobody waits for the answer any more. */
   readonly signal: AbortSignal;
-  /** Called with all that the run has used, each time that it changes. */
-  readonly report: (usage: Usage) => void;
+  /**
+   * Called with all that the run has used, each time that it changes. The last call may not exist
+   * when nobody could say whether it was made.
+   */
+  readonly report: (usage: Usage, lastMayNotExist?: boolean) => void;
 }
 
 /** A model gave no valid outcome, for a reason that the visitor can be told. */

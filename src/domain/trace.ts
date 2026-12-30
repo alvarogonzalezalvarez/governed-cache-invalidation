@@ -28,6 +28,8 @@ export type TraceStep =
       readonly kind: "model";
       readonly model: string;
       readonly usage: Usage;
+      /** The last call may not exist: the proxy gave no answer about it. */
+      readonly callsAtMost?: true;
       readonly seconds: number;
     }
   | { readonly kind: "failed"; readonly reason: Failure }

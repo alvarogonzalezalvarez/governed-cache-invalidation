@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Planner } from "../../src/agent/planner.ts";
+import { PlanningFailure, type Planner } from "../../src/agent/planner.ts";
 import { createLivePlanner, createProxyConversation } from "../../src/agent/live-planner.ts";
 import { fingerprint } from "../../src/domain/layers.ts";
 import { FAILURES, MAX_CALL_COST, type Failure } from "../../src/protocol/live.ts";
@@ -149,6 +149,33 @@ describe("reasons to fail", () => {
     const planner = createLivePlanner(createProxyConversation(send));
     const run = await new Session(undefined, { planner, limit: 30_000 }).start("price-101", "Go");
     expect(run.outcome).toEqual({ kind: "failed", reason: "unreachable" });
+    // Nobody knows whether the model was called.
+    expect(run.trace.find(({ kind }) => kind === "model")).toMatchObject({
+      usage: { calls: 1, cost: MAX_CALL_COST, unknown: 1 },
+      callsAtMost: true,
+    });
+  });
+
+  it("does not state a later call that may not exist, and keeps the known ones", async () => {
+    const { options } = proxyOf(provider(inspectCall("1")).double);
+    const proxied = throughProxy(options);
+    const planner = createLivePlanner({
+      start: (text, signal) => proxied.start(text, signal),
+      results: () => Promise.reject(new PlanningFailure("unreachable")),
+    });
+    const run = await new Session(undefined, { planner, limit: 30_000 }).start("price-101", "Go");
+    expect(run.trace.find(({ kind }) => kind === "model")).toMatchObject({
+      usage: { calls: 2, ...TOKENS, cost: 400 + MAX_CALL_COST, unknown: 1 },
+      callsAtMost: true,
+    });
+  });
+
+  it("counts a call that the proxy made and the provider did not answer", async () => {
+    const { session } = setup([() => Promise.reject(new ProviderFailure("network"))]);
+    const run = await session.start("price-101", "Go");
+    const used = run.trace.find(({ kind }) => kind === "model");
+    expect(used).toMatchObject({ usage: { calls: 1, unknown: 1 } });
+    expect(used).not.toHaveProperty("callsAtMost");
   });
 });
 

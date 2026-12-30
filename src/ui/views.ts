@@ -765,17 +765,21 @@ const plural = (count: number, one: string): string =>
   `${number.format(count)} ${one}${count === 1 ? "" : "s"}`;
 
 /** Model, calls, tokens, cost and time. What the provider did not report is said to be unknown. */
-function usageText({ model, usage, seconds }: Extract<TraceStep, { kind: "model" }>): string {
+function usageText(step: Extract<TraceStep, { kind: "model" }>): string {
+  const { model, usage, seconds, callsAtMost = false } = step;
   const { calls, input, output, cost, unknown }: Usage = usage;
   const tokens = `${plural(input, "input token")}, ${plural(output, "output token")}`;
   // Six decimals are the millionths in which the cost is counted.
   const dollars = `${unknown > 0 ? "at most " : ""}$${(cost / 1e6).toFixed(cost === 0 ? 2 : 6)}`;
-  const missing =
-    unknown === 0
+  const which =
+    unknown === calls ? (calls === 1 ? "that call" : "those calls") : plural(unknown, "call");
+  const missing = callsAtMost
+    ? " It is not known whether the last call was made, so the calls and the cost are upper limits."
+    : unknown === 0
       ? ""
-      : ` The tokens of ${unknown === calls ? (calls === 1 ? "that call" : "those calls") : plural(unknown, "call")} are not known, so the cost is an upper limit.`;
+      : ` The tokens of ${which} are not known, so the cost is an upper limit.`;
   const known = unknown === calls && calls > 0 ? "tokens not known" : tokens;
-  return `${model}, ${plural(calls, "call")}, ${known}, ${dollars}, ${seconds.toFixed(1)}\u00a0s.${missing}`;
+  return `${model}, ${callsAtMost ? "at most " : ""}${plural(calls, "call")}, ${known}, ${dollars}, ${seconds.toFixed(1)}\u00a0s.${missing}`;
 }
 
 /** What the run cost, or that it used no model. */

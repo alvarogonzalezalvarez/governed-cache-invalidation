@@ -341,6 +341,9 @@ for (const viewport of SIZES) {
       await page.route("**/api/runs", (route) => route.fulfill({ status: 200, body: "<html>" }));
       const heading = "The live model could not be reached. Nothing was purged.";
       await ask(page, PRICE, "Product 101", heading);
+      await expect(usage(page)).toContainText(
+        /at most 1 call, tokens not known, at most \$0\.001800, .* It is not known whether the last call was made/,
+      );
       await useFake(page).click();
       await expect(outcome(page)).toContainText("Accepted");
     });
