@@ -88,7 +88,9 @@ for (const viewport of SIZES) {
       await page.getByRole("button", { name: RENAME }).click();
       await expect(request(page)).toHaveValue(RENAME);
       await expect(
-        page.getByText("Editing this text does not change what happened in the shop."),
+        page.getByText(
+          "The agent does not know what you chose in step 1. It gets only this text and what its tools show.",
+        ),
       ).toBeVisible();
       expect(sent).toEqual([]);
     });

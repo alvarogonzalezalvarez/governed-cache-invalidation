@@ -53,7 +53,7 @@ export function plannerChoice(shop: HTMLElement, { changed, send }: Events): Pla
     h(
       "p",
       { id: "range", class: "hint" },
-      `Editing this text does not change what happened in the shop. From 1 to ${MAX_TEXT} characters.`,
+      `The agent does not know what you chose in step 1. It gets only this text and what its tools show. Try to say it in another way, leave something out, or get it wrong. From 1 to ${MAX_TEXT} characters.`,
     ),
     shop,
     problem,
